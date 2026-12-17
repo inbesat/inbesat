@@ -1,365 +1,400 @@
-"""Generate the animated SVGs used by the profile README.
+"""Generate the profile README graphics, once per GitHub theme.
 
-Run from the repo root:  python scripts/build_assets.py
-Everything is plain SVG + CSS/SMIL so it animates inside GitHub's <img> sandbox
-(no JavaScript, no web fonts).
+    python scripts/build_assets.py
+
+Writes assets/dark/*.svg and assets/light/*.svg. The README swaps between them
+with <picture> + prefers-color-scheme, and every SVG has a transparent
+background so it sits directly on GitHub's own page colour.
+
+Fonts are subset to the glyphs each file uses and embedded as base64 WOFF2,
+because GitHub renders README SVGs as <img> and those cannot fetch web fonts.
+Logos come from svgl (found through the 21st.dev logo search) and keep their
+brand colours.
+
+Design decisions (one line each):
+- Instrument Serif for headlines: an editorial voice that separates the page
+  from the sans-serif defaults most developer profiles use.
+- Figtree for body copy: open, readable at small sizes after GitHub scales
+  the images down.
+- IBM Plex Mono only for small factual metadata (repo paths, dates), never as
+  decoration.
+- One accent (vermilion) marks the "next" commit and the italic phrase in
+  the headline. Everything else is ink and greys.
+- Motif: a git commit line. It runs under the hero with the real repo
+  creation dates and returns in every section header.
+- Motion: the commit line draws once and the nodes land in order (under
+  2.5s, then still). prefers-reduced-motion turns it off.
 """
 
+from __future__ import annotations
+
+import base64
+import io
+import re
+from dataclasses import dataclass
 from pathlib import Path
 from textwrap import wrap
 from xml.sax.saxutils import escape
 
-OUT = Path(__file__).resolve().parent.parent / "assets"
+from fontTools import subset
+from fontTools.ttLib import TTFont
 
-PINK = "#ff2a6d"
-CYAN = "#05d9e8"
-PURPLE = "#7b2ff7"
-YELLOW = "#ffd319"
-INK = "#d1f7ff"
-BG = "#07020f"
-
-SANS = "'Segoe UI', Ubuntu, 'Helvetica Neue', Arial, sans-serif"
-MONO = "Consolas, 'SF Mono', Menlo, 'DejaVu Sans Mono', monospace"
+ROOT = Path(__file__).resolve().parent.parent
+FONTS = ROOT / "scripts" / "fonts"
+LOGOS = ROOT / "scripts" / "logos"
+OUT = ROOT / "assets"
 
 
-def hero() -> str:
-    w, h, horizon, vx = 1200, 440, 270, 600
+@dataclass(frozen=True)
+class Theme:
+    name: str
+    ink: str
+    muted: str
+    faint: str
+    line: str
+    surface: str
+    border: str
+    accent: str
+    accent_text: str
 
-    stars = []
-    for i in range(46):
-        x = (i * 263) % w
-        y = (i * 97) % (horizon - 40) + 8
-        r = 0.6 + (i % 3) * 0.5
-        dur = 2 + (i % 5) * 0.7
-        stars.append(
-            f'<circle cx="{x}" cy="{y}" r="{r}" fill="#fff">'
-            f'<animate attributeName="opacity" values="0.1;1;0.1" dur="{dur}s" '
-            f'begin="-{i * 0.37:.2f}s" repeatCount="indefinite"/></circle>'
+
+DARK = Theme("dark", ink="#eceae4", muted="#b0aea6", faint="#8f8d86", line="#30363d",
+             surface="#151b23", border="#2b313a", accent="#ff6a33", accent_text="#ff7d4d")
+LIGHT = Theme("light", ink="#1d1c1a", muted="#4f4d48", faint="#66645e", line="#d6d3cb",
+              surface="#fbfaf7", border="#e2dfd7", accent="#e8541c", accent_text="#b93c0c")
+
+SERIF = "'Instrument Serif'"
+SERIF_I = "'Instrument Serif Italic'"
+SANS = "'Figtree'"
+SANS_B = "'Figtree SemiBold'"
+MONO = "'IBM Plex Mono'"
+FALLBACK_SERIF = "Georgia, 'Times New Roman', serif"
+FALLBACK_SANS = "'Segoe UI', Ubuntu, Helvetica, Arial, sans-serif"
+FALLBACK_MONO = "Consolas, Menlo, monospace"
+
+FONT_FILES = {
+    "Instrument Serif": "instrument-serif.woff2",
+    "Instrument Serif Italic": "instrument-serif-italic.woff2",
+    "Figtree": "figtree-400.woff2",
+    "Figtree SemiBold": "figtree-600.woff2",
+    "IBM Plex Mono": "plex-mono-400.woff2",
+}
+
+# class name -> font family it uses
+CLASS_FONTS = {
+    'class="serif"': "Instrument Serif",
+    "serif-i": "Instrument Serif Italic",
+    'class="sans"': "Figtree",
+    "sans-b": "Figtree SemiBold",
+    'class="mono"': "IBM Plex Mono",
+}
+
+REDUCED = "@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }"
+
+
+def font_css(body: str) -> str:
+    """Embed a subset of every font family the SVG body actually uses."""
+    text = re.sub(r"<[^>]+>", " ", body)
+    text = text.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&apos;", "'")
+    chars = "".join(sorted(set(text))) + " .,"
+    rules = []
+    for marker, family in CLASS_FONTS.items():
+        if marker not in body:
+            continue
+        font = TTFont(FONTS / FONT_FILES[family])
+        opts = subset.Options()
+        opts.flavor = "woff2"
+        opts.layout_features = ["kern", "liga"]
+        sub = subset.Subsetter(opts)
+        sub.populate(text=chars)
+        sub.subset(font)
+        buf = io.BytesIO()
+        font.flavor = "woff2"
+        font.save(buf)
+        b64 = base64.b64encode(buf.getvalue()).decode()
+        rules.append(f"@font-face {{ font-family: '{family}'; src: url(data:font/woff2;base64,{b64}) format('woff2'); }}")
+    return "\n".join(rules)
+
+
+def finish(svg: str) -> str:
+    body = svg.split("</style>", 1)[-1]
+    return svg.replace("/*FONTS*/", font_css(body))
+
+
+# ---------------------------------------------------------------- logos
+
+# SQLite ships as a wordmark; crop to the feather icon so it reads at tile size.
+VIEWBOX_CROP = {"sqlite": "0 0 200 228"}
+
+
+def logo(key: str, theme: Theme, x: float, y: float, size: float) -> str:
+    """Nest a brand logo as an inner <svg>, with ids prefixed so files don't clash."""
+    fname = f"react_{theme.name}" if key == "react" else key
+    raw = (LOGOS / f"{fname}.svg").read_text(encoding="utf-8")
+    raw = re.sub(r"<\?xml[^>]*\?>", "", raw)
+    vb = re.search(r'viewBox="([^"]+)"', raw).group(1)
+    vb = VIEWBOX_CROP.get(key, vb)
+    inner = re.sub(r"^.*?<svg[^>]*>", "", raw, count=1, flags=re.S).rsplit("</svg>", 1)[0]
+    pre = f"{key}-"
+    inner = re.sub(r'id="([^"]+)"', lambda m: f'id="{pre}{m.group(1)}"', inner)
+    inner = re.sub(r"url\(#([^)]+)\)", lambda m: f"url(#{pre}{m.group(1)})", inner)
+    return (f'<svg x="{x}" y="{y}" width="{size}" height="{size}" viewBox="{vb}" '
+            f'preserveAspectRatio="xMidYMid meet">{inner}</svg>')
+
+
+# ---------------------------------------------------------------- data
+
+# Real creation dates from the GitHub API, oldest first.
+TIMELINE = [
+    ("jarvis", "Jul 17"),
+    ("safesphere", "Aug 08"),
+    ("resume-scanner", "Aug 28"),
+    ("reposplice", "Aug 29"),
+    ("forge", "Aug 30"),
+    ("ultron", "Aug 30"),
+    ("waddlebyte", "Oct 25"),
+    ("arbitrageiq", "Oct 26"),
+]
+
+FEATURED = [
+    {
+        "name": "forge", "repo": "Munchkin-CLI", "logo": "typescript",
+        "desc": "A CLI coding agent written from scratch. Every session is an event log you can replay, "
+                "every tool asks before it acts, and almost everything is a plugin.",
+        "spec": [("runtime", "Bun"), ("language", "TypeScript"), ("sessions", "event-sourced"),
+                 ("tools", "permission-first"), ("extends via", "plugins")],
+    },
+    {
+        "name": "JARVIS", "repo": "Jarvis-agent", "logo": "python",
+        "desc": "A desktop assistant that runs on your own machine. It listens, reads the screen, "
+                "moves the mouse and keyboard, and keeps a memory of the conversation.",
+        "spec": [("runs", "locally"), ("input", "voice"), ("perception", "screen vision"),
+                 ("acts with", "mouse + keyboard"), ("interface", "HUD overlay")],
+    },
+]
+
+COMPACT = [
+    ("RepoSplice", "RepoSplice-", "typescript", "TypeScript",
+     "Pulls pieces out of several repositories and stitches them into one working project."),
+    ("ULTRON", "ULTRON", "python", "Python",
+     "A personal AI system with an event bus, a planning loop, long-term memory and computer control."),
+    ("SafeSphere", "Disaster-management-", "typescript", "TypeScript",
+     "Flood response for Patna, built at the Bharat Shakti Hackathon: forecasts, PostGIS maps, FM/SMS alerts."),
+    ("Resume Scanner", "RESUME-SCANNER", "nextjs_icon_dark", "Next.js",
+     "Scores a resume against a job description, checks ATS readiness and rewrites weak bullet points."),
+    ("ArbitrageIQ", "ArbitrageIQ", "fastapi", "FastAPI",
+     "Shows a reseller which SKUs actually make money once fees, GST and refunds are counted."),
+    ("Waddlebyte", "website-buisness", "react", "React",
+     "Marketing site for a small web studio, with the whole design and copy driven by one config file."),
+]
+
+STACK = [
+    ("Languages", [("typescript", "TypeScript"), ("python", "Python")]),
+    ("Frontend", [("react", "React"), ("nextjs_icon_dark", "Next.js"), ("vite", "Vite"), ("tailwindcss", "Tailwind")]),
+    ("Backend and data", [("fastapi", "FastAPI"), ("bun", "Bun"), ("postgresql", "PostgreSQL"), ("sqlite", "SQLite")]),
+]
+
+
+def style(t: Theme, extra: str = "") -> str:
+    return f"""<style>
+/*FONTS*/
+.serif {{ font-family: {SERIF}, {FALLBACK_SERIF}; fill: {t.ink}; }}
+.serif-i {{ font-family: {SERIF_I}, {FALLBACK_SERIF}; font-style: italic; }}
+.sans {{ font-family: {SANS}, {FALLBACK_SANS}; fill: {t.muted}; }}
+.sans-b {{ font-family: {SANS_B}, {FALLBACK_SANS}; font-weight: 600; fill: {t.ink}; }}
+.mono {{ font-family: {MONO}, {FALLBACK_MONO}; fill: {t.faint}; }}
+{extra}
+{REDUCED}
+</style>"""
+
+
+def svg_open(w: int, h: int) -> str:
+    return f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
+
+
+# ---------------------------------------------------------------- hero
+
+def hero(t: Theme) -> str:
+    w, h = 1200, 470
+    line_y = 410
+    x0, x1 = 6, 1110
+    step = (x1 - x0) / len(TIMELINE)
+    draw = 1.8
+    nodes = []
+    for i, (name, date) in enumerate(TIMELINE):
+        cx = x0 + step * i + 8
+        delay = 0.5 + draw * (cx / x1)
+        ly = line_y - 22 if i % 2 == 0 else line_y + 38
+        nodes.append(
+            f'<g class="node" style="animation-delay:{delay:.2f}s">'
+            f'<circle cx="{cx:.1f}" cy="{line_y}" r="5" fill="{t.ink}" />'
+            f'<text x="{cx - 6:.1f}" y="{ly}" class="mono" font-size="16">{escape(name)}'
+            f'<tspan fill-opacity="0.75"> {date}</tspan></text></g>'
         )
-
-    verticals = "".join(
-        f'<line x1="{vx}" y1="{horizon}" x2="{x}" y2="{h}"/>'
-        for x in range(-1800, 3001, 120)
-    )
-    moving = []
-    for i in range(10):
-        moving.append(
-            f'<line x1="0" x2="{w}" y1="{horizon}" y2="{horizon}">'
-            f'<animate attributeName="y1" values="{horizon};{h}" dur="4s" begin="-{i * 0.4:.1f}s" '
-            f'repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keySplines="0.7 0 1 1"/>'
-            f'<animate attributeName="y2" values="{horizon};{h}" dur="4s" begin="-{i * 0.4:.1f}s" '
-            f'repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keySplines="0.7 0 1 1"/>'
-            f'<animate attributeName="stroke-opacity" values="0;1" dur="4s" begin="-{i * 0.4:.1f}s" '
-            f'repeatCount="indefinite"/></line>'
-        )
-
-    sun_bands = "".join(
-        f'<rect x="0" y="{y}" width="{w}" height="{hgt}" fill="#000">'
-        f'<animate attributeName="y" values="{y};{y - 14}" dur="2.4s" repeatCount="indefinite"/></rect>'
-        for y, hgt in [(196, 3), (212, 5), (228, 7), (244, 9), (260, 11)]
-    )
-
-    title = "INBESAT"
-    tx, ty = vx, 190
-    title_attrs = f'x="{tx}" y="{ty}" text-anchor="middle"'
-
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">
-<defs>
-  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#05010d"/><stop offset="0.75" stop-color="#1a0533"/><stop offset="1" stop-color="#3b0a45"/>
-  </linearGradient>
-  <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#2a0640"/><stop offset="1" stop-color="#05010d"/>
-  </linearGradient>
-  <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="{YELLOW}"/><stop offset="0.55" stop-color="{PINK}"/><stop offset="1" stop-color="{PURPLE}"/>
-  </linearGradient>
-  <linearGradient id="fadeFloor" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#fff" stop-opacity="0.15"/><stop offset="0.35" stop-color="#fff"/>
-  </linearGradient>
-  <mask id="sunMask"><rect width="{w}" height="{horizon}" fill="#fff"/>{sun_bands}</mask>
-  <mask id="floorMask"><rect y="{horizon}" width="{w}" height="{h - horizon}" fill="url(#fadeFloor)"/></mask>
-  <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
-    <feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-  </filter>
-  <filter id="bigGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="28"/></filter>
-  <pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="2" fill="#000"/></pattern>
-  <clipPath id="typeClip"><rect x="0" y="0" width="0" height="{h}">
-    <animate attributeName="width" dur="2.6s" begin="0.8s" fill="freeze" calcMode="discrete"
-      keyTimes="{';'.join(f'{k/40:.3f}' for k in range(41))}" values="{';'.join(str(int(k * w / 40)) for k in range(41))}"/>
-  </rect></clipPath>
-</defs>
-<style>
-  .title {{ font: 900 118px {SANS}; letter-spacing: 18px; }}
-  .c {{ fill: {CYAN}; animation: gc 3.2s infinite steps(1); mix-blend-mode: screen; }}
-  .m {{ fill: {PINK}; animation: gm 3.2s infinite steps(1); mix-blend-mode: screen; }}
-  .w {{ fill: #fff; }}
-  @keyframes gc {{ 0%{{transform:translate(-3px,0)}} 8%{{transform:translate(-14px,3px)}} 10%{{transform:translate(-3px,0)}}
-                   52%{{transform:translate(9px,-2px)}} 54%{{transform:translate(-3px,0)}} 81%{{transform:translate(-22px,0)}} 82%{{transform:translate(-3px,0)}} }}
-  @keyframes gm {{ 0%{{transform:translate(3px,0)}} 8%{{transform:translate(15px,-3px)}} 10%{{transform:translate(3px,0)}}
-                   52%{{transform:translate(-10px,2px)}} 54%{{transform:translate(3px,0)}} 81%{{transform:translate(20px,1px)}} 82%{{transform:translate(3px,0)}} }}
-  .slice {{ animation: sl 3.2s infinite steps(1); }}
-  @keyframes sl {{ 0%{{opacity:0}} 8%{{opacity:1;transform:translate(26px,0)}} 10%{{opacity:0}} 81%{{opacity:1;transform:translate(-34px,0)}} 82%{{opacity:0}} }}
-  .hud {{ font: 600 13px {MONO}; fill: {CYAN}; letter-spacing: 2px; }}
-  .sub {{ font: 700 20px {MONO}; fill: {INK}; letter-spacing: 5px; }}
-  .pulse {{ animation: p 1.4s ease-in-out infinite; }}
-  @keyframes p {{ 50% {{ opacity: .2; }} }}
-  .float {{ animation: f 6s ease-in-out infinite; }}
-  @keyframes f {{ 50% {{ transform: translateY(-6px); }} }}
-</style>
-
-<rect width="{w}" height="{h}" fill="url(#sky)"/>
-{''.join(stars)}
-
-<circle cx="{vx}" cy="{horizon - 40}" r="170" fill="{PINK}" opacity="0.35" filter="url(#bigGlow)">
-  <animate attributeName="r" values="160;190;160" dur="5s" repeatCount="indefinite"/>
-</circle>
-<circle cx="{vx}" cy="{horizon - 20}" r="130" fill="url(#sun)" mask="url(#sunMask)"/>
-
-<rect y="{horizon}" width="{w}" height="{h - horizon}" fill="url(#floor)"/>
-<g mask="url(#floorMask)" stroke="{PINK}" stroke-width="1.4" fill="none">
-  <g stroke-opacity="0.7">{verticals}</g>
-  {''.join(moving)}
-</g>
-<line x1="0" x2="{w}" y1="{horizon}" y2="{horizon}" stroke="{PINK}" stroke-width="2" filter="url(#glow)"/>
-
-<g class="float">
-  <text {title_attrs} class="title c">{title}</text>
-  <text {title_attrs} class="title m">{title}</text>
-  <text {title_attrs} class="title w" filter="url(#glow)">{title}</text>
-  <g class="slice"><clipPath id="sc"><rect x="0" y="{ty - 62}" width="{w}" height="18"/></clipPath>
-    <text {title_attrs} class="title" fill="{CYAN}" clip-path="url(#sc)">{title}</text></g>
-</g>
-
-<g clip-path="url(#typeClip)">
-  <rect x="{vx - 430}" y="{horizon + 52}" width="860" height="46" rx="6" fill="#05010d" fill-opacity="0.72" stroke="{CYAN}" stroke-opacity="0.5"/>
-  <text x="{vx}" y="{horizon + 82}" text-anchor="middle" class="sub">AI AGENTS <tspan fill="{PINK}">//</tspan> DEV TOOLS <tspan fill="{PINK}">//</tspan> LOCAL-FIRST SOFTWARE</text>
-</g>
-
-<text x="28" y="34" class="hud">&gt; PROFILE.EXE</text>
-<text x="28" y="54" class="hud" fill-opacity="0.6" style="fill:{PINK}">BUILD 2026.12</text>
-<text x="{w - 28}" y="34" text-anchor="end" class="hud">STATUS: ONLINE</text>
-<circle cx="{w - 182}" cy="29" r="5" fill="#39ff14" class="pulse"/>
-<text x="{w - 28}" y="54" text-anchor="end" class="hud" style="fill:{PINK}" fill-opacity="0.6">github.com/inbesat</text>
-
-<rect width="{w}" height="{h}" fill="url(#scan)" opacity="0.12"/>
-<rect width="{w}" height="3" fill="{CYAN}" opacity="0.08">
-  <animate attributeName="y" values="-10;{h}" dur="5s" repeatCount="indefinite"/>
-</rect>
-</svg>
+    head_x = x1 + 50
+    head_delay = 0.5 + draw
+    extra = f"""
+.rise {{ animation: rise .9s cubic-bezier(.2,.7,.2,1) both; }}
+.rise2 {{ animation: rise .9s .15s cubic-bezier(.2,.7,.2,1) both; }}
+@keyframes rise {{ from {{ opacity: 0; transform: translateY(14px); }} }}
+.draw {{ stroke-dasharray: 1200; animation: draw {draw}s .5s cubic-bezier(.4,0,.2,1) both; }}
+@keyframes draw {{ from {{ stroke-dashoffset: 1200; }} }}
+.node {{ animation: land .45s cubic-bezier(.2,.7,.2,1) both; }}
+@keyframes land {{ from {{ opacity: 0; transform: translateY(4px); }} }}
 """
+    return finish(f"""{svg_open(w, h)}
+{style(t, extra)}
+<text x="2" y="28" class="mono" font-size="17">@inbesat</text>
+<text x="{w - 2}" y="28" class="mono" font-size="17" text-anchor="end">TypeScript, Python</text>
 
+<g class="rise">
+  <text x="0" y="138" class="serif" font-size="104" letter-spacing="-1.5">I build AI agents</text>
+  <text x="0" y="238" class="serif" font-size="104" letter-spacing="-1.5">and the tools <tspan class="serif-i" fill="{t.accent}">around them.</tspan></text>
+</g>
+<g class="rise2">
+  <text x="3" y="306" class="sans" font-size="24">Assistants that run on your own machine, a CLI coding agent written from scratch,</text>
+  <text x="3" y="340" class="sans" font-size="24">and full-stack apps, from hackathon builds to agency sites.</text>
+</g>
 
-def terminal() -> str:
-    w = 1200
-    lines = [
-        ("cmd", "whoami"),
-        ("out", f'<tspan fill="{INK}">builder of </tspan><tspan fill="{PINK}">AI agents</tspan>'
-                f'<tspan fill="{INK}">, </tspan><tspan fill="{CYAN}">CLI tools</tspan>'
-                f'<tspan fill="{INK}"> and things that actually ship</tspan>'),
-        ("cmd", "cat stack.txt"),
-        ("out", f'<tspan fill="{YELLOW}">TypeScript</tspan> · <tspan fill="{YELLOW}">Python</tspan> · React · Next.js · Bun · FastAPI · Postgres · SQLite'),
-        ("cmd", "ls ~/projects"),
-        ("out", f'<tspan fill="{CYAN}">forge/  reposplice/  jarvis/  ultron/  safesphere/  resume-scanner/  arbitrageiq/</tspan>'),
-        ("cmd", "./ship --forever"),
-        ("bar", ""),
-        ("prompt", ""),
-    ]
-    top, step = 78, 36
-    t = 0.4
-    parts = []
-    for i, (kind, text) in enumerate(lines):
-        y = top + i * step
-        if kind in ("cmd", "prompt"):
-            begin = t
-            parts.append(
-                f'<g opacity="0"><set attributeName="opacity" to="1" begin="{begin:.2f}s" fill="freeze"/>'
-                f'<text x="34" y="{y}" class="mono"><tspan fill="#39ff14">inbesat@dev</tspan>'
-                f'<tspan fill="{INK}">:</tspan><tspan fill="{CYAN}">~</tspan><tspan fill="{INK}">$ </tspan></text></g>'
-            )
-            if kind == "cmd":
-                cid = f"c{i}"
-                typing = 0.07 * len(text)
-                n = len(text)
-                parts.append(
-                    f'<clipPath id="{cid}"><rect x="214" y="{y - 24}" height="34" width="0">'
-                    f'<animate attributeName="width" begin="{begin + 0.3:.2f}s" dur="{typing:.2f}s" fill="freeze" '
-                    f'calcMode="discrete" keyTimes="{";".join(f"{k / n:.3f}" for k in range(n + 1))}" '
-                    f'values="{";".join(str(round(k * 11.2)) for k in range(n + 1))}"/></rect></clipPath>'
-                    f'<text x="214" y="{y}" class="mono" fill="#fff" clip-path="url(#{cid})">{escape(text)}</text>'
-                )
-                t = begin + 0.3 + typing + 0.35
-            else:
-                parts.append(
-                    f'<rect x="214" y="{y - 20}" width="12" height="24" fill="{PINK}" opacity="0">'
-                    f'<set attributeName="opacity" to="1" begin="{begin:.2f}s" fill="freeze"/>'
-                    f'<animate attributeName="fill-opacity" values="1;0;1" dur="1s" begin="{begin:.2f}s" repeatCount="indefinite" calcMode="discrete"/></rect>'
-                )
-        elif kind == "out":
-            parts.append(
-                f'<text x="34" y="{y}" class="mono" fill="{INK}" opacity="0">'
-                f'<set attributeName="opacity" to="1" begin="{t:.2f}s" fill="freeze"/>{text}</text>'
-            )
-            t += 0.25
-        elif kind == "bar":
-            parts.append(
-                f'<g opacity="0"><set attributeName="opacity" to="1" begin="{t:.2f}s" fill="freeze"/>'
-                f'<rect x="34" y="{y - 18}" width="520" height="20" rx="3" fill="none" stroke="{CYAN}" stroke-opacity="0.6"/>'
-                f'<rect x="37" y="{y - 15}" width="0" height="14" rx="2" fill="url(#barg)">'
-                f'<animate attributeName="width" values="0;514" dur="2.4s" begin="{t:.2f}s" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines="0.3 0 0.2 1"/></rect>'
-                f'<text x="574" y="{y}" class="mono" fill="{PINK}">shipping side projects, one commit at a time</text></g>'
-            )
-            t += 2.6
-    height = top + len(lines) * step + 8
-
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{height}" viewBox="0 0 {w} {height}">
-<defs>
-  <linearGradient id="barg" x1="0" x2="1"><stop offset="0" stop-color="{PINK}"/><stop offset="0.5" stop-color="{PURPLE}"/><stop offset="1" stop-color="{CYAN}"/></linearGradient>
-  <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{PINK}"/><stop offset="0.5" stop-color="{PURPLE}"/><stop offset="1" stop-color="{CYAN}"/></linearGradient>
-  <pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="2" fill="#000"/></pattern>
-</defs>
-<style>
-  .mono {{ font: 500 20px {MONO}; }}
-  .run {{ stroke-dasharray: 260 2400; animation: run 7s linear infinite; }}
-  @keyframes run {{ to {{ stroke-dashoffset: -2660; }} }}
-</style>
-<rect x="1" y="1" width="{w - 2}" height="{height - 2}" rx="14" fill="{BG}" stroke="#2a1b4a" stroke-width="2"/>
-<rect x="1" y="1" width="{w - 2}" height="{height - 2}" rx="14" fill="none" stroke="url(#edge)" stroke-width="3" pathLength="2660" class="run"/>
-<rect x="2" y="2" width="{w - 4}" height="38" rx="13" fill="#140a26"/>
-<rect x="2" y="26" width="{w - 4}" height="14" fill="#140a26"/>
-<circle cx="28" cy="21" r="7" fill="#ff5f57"/><circle cx="52" cy="21" r="7" fill="#febc2e"/><circle cx="76" cy="21" r="7" fill="#28c840"/>
-<text x="{w // 2}" y="26" text-anchor="middle" font-family="{MONO}" font-size="14" fill="#8a7fb0">inbesat@dev: ~ — zsh</text>
-{''.join(parts)}
-<rect width="{w}" height="{height}" fill="url(#scan)" opacity="0.10" rx="14"/>
+<line x1="{x0}" y1="{line_y}" x2="{head_x}" y2="{line_y}" stroke="{t.line}" stroke-width="2" class="draw" />
+{''.join(nodes)}
+<g class="node" style="animation-delay:{head_delay:.2f}s">
+  <circle cx="{head_x}" cy="{line_y}" r="9" fill="none" stroke="{t.accent}" stroke-width="2.5" />
+  <circle cx="{head_x}" cy="{line_y}" r="4" fill="{t.accent}" />
+  <text x="{head_x}" y="{line_y + 38}" class="mono" font-size="16" text-anchor="middle" style="fill:{t.accent_text}">next</text>
+</g>
 </svg>
-"""
+""")
 
 
-def card(idx: int, icon: str, name: str, desc: str, tags: list[str], accent: str) -> str:
-    w, h = 460, 200
-    desc_lines = wrap(desc, 54)[:3]
+# ---------------------------------------------------------------- headers
+
+def header(t: Theme, title: str, note: str) -> str:
+    w, h = 1200, 112
+    return finish(f"""{svg_open(w, h)}
+{style(t)}
+<text x="0" y="62" class="serif" font-size="58" letter-spacing="-0.5">{escape(title)}</text>
+<text x="{w - 2}" y="62" class="mono" font-size="18" text-anchor="end">{escape(note)}</text>
+<line x1="0" y1="92" x2="{w}" y2="92" stroke="{t.line}" stroke-width="1.5" />
+<circle cx="6" cy="92" r="5" fill="{t.accent}" />
+</svg>
+""")
+
+
+# ---------------------------------------------------------------- featured cards
+
+def featured(t: Theme, idx: int, p: dict) -> str:
+    w, h = 1200, 340
+    desc = wrap(p["desc"], 52)
     desc_svg = "".join(
-        f'<tspan x="26" dy="{0 if i == 0 else 19}">{escape(line)}</tspan>' for i, line in enumerate(desc_lines)
+        f'<text x="48" y="{196 + i * 34}" class="sans" font-size="23">{escape(line)}</text>'
+        for i, line in enumerate(desc)
     )
-    x = 26
-    pills = []
-    for tag in tags:
-        tw = len(tag) * 7.4 + 20
-        pills.append(
-            f'<rect x="{x}" y="158" width="{tw:.0f}" height="24" rx="12" fill="{accent}" fill-opacity="0.12" stroke="{accent}" stroke-opacity="0.55"/>'
-            f'<text x="{x + tw / 2:.0f}" y="174" text-anchor="middle" class="tag">{escape(tag)}</text>'
+    rows = []
+    top = 84
+    for i, (k, v) in enumerate(p["spec"]):
+        y = top + i * 46
+        rows.append(
+            f'<text x="784" y="{y}" class="mono" font-size="18">{escape(k)}</text>'
+            f'<text x="1150" y="{y}" class="sans-b" font-size="21" text-anchor="end">{escape(v)}</text>'
+            f'<line x1="784" y1="{y + 17}" x2="1150" y2="{y + 17}" stroke="{t.border}" stroke-width="1.2" />'
         )
-        x += tw + 8
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">
-<defs>
-  <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{accent}"/><stop offset="0.5" stop-color="{PURPLE}"/><stop offset="1" stop-color="{CYAN}"/></linearGradient>
-  <radialGradient id="glow" cx="1" cy="0" r="1"><stop offset="0" stop-color="{accent}" stop-opacity="0.28"/><stop offset="0.6" stop-color="{accent}" stop-opacity="0"/></radialGradient>
-  <pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#ffffff" fill-opacity="0.06"/></pattern>
-</defs>
-<style>
-  .name {{ font: 800 24px {SANS}; fill: #fff; }}
-  .desc {{ font: 400 14px {SANS}; fill: #b9c2dc; }}
-  .tag {{ font: 600 12px {MONO}; fill: {INK}; }}
-  .idx {{ font: 700 13px {MONO}; fill: {accent}; letter-spacing: 2px; }}
-  .run {{ stroke-dasharray: 140 1180; animation: run 5s linear infinite; animation-delay: -{idx * 0.7:.1f}s; }}
-  @keyframes run {{ to {{ stroke-dashoffset: -1320; }} }}
-  .in {{ animation: in .9s cubic-bezier(.2,.8,.2,1) both; animation-delay: {0.15 * idx:.2f}s; }}
-  @keyframes in {{ from {{ opacity: 0; transform: translateY(10px); }} }}
-  .blink {{ animation: b 1.6s ease-in-out infinite; }}
-  @keyframes b {{ 50% {{ opacity: .25; }} }}
-</style>
-<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="16" fill="{BG}"/>
-<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="16" fill="url(#dots)"/>
-<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="16" fill="url(#glow)"/>
-<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="16" fill="none" stroke="#2a1b4a" stroke-width="2"/>
-<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="16" fill="none" stroke="url(#g)" stroke-width="2.5" pathLength="1320" class="run"/>
-<g class="in">
-  <text x="26" y="36" class="idx">{idx:02d} //</text>
-  <circle cx="{w - 30}" cy="31" r="4" fill="{accent}" class="blink"/>
-  <text x="26" y="76" class="name">{icon} {escape(name)}</text>
-  <text x="26" y="104" class="desc">{desc_svg}</text>
-  {''.join(pills)}
-</g>
+    return finish(f"""{svg_open(w, h)}
+{style(t)}
+<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="18" fill="{t.surface}" stroke="{t.border}" stroke-width="1.5" />
+<text x="48" y="64" class="mono" font-size="18">0{idx}  /  inbesat/{escape(p['repo'])}</text>
+<text x="44" y="146" class="serif" font-size="80" letter-spacing="-1">{escape(p['name'])}</text>
+{logo(p['logo'], t, 664, 40, 40)}
+{desc_svg}
+<line x1="740" y1="44" x2="740" y2="{h - 44}" stroke="{t.border}" stroke-width="1.2" />
+{''.join(rows)}
 </svg>
-"""
+""")
 
 
-def header(label: str, accent: str) -> str:
-    w, h = 1200, 64
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">
-<defs>
-  <linearGradient id="l" x1="0" x2="1"><stop offset="0" stop-color="{accent}"/><stop offset="1" stop-color="{accent}" stop-opacity="0"/></linearGradient>
-  <filter id="glow" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-</defs>
-<style>
-  .t {{ font: 800 26px {MONO}; fill: #fff; letter-spacing: 4px; }}
-  .p {{ font: 800 26px {MONO}; fill: {accent}; }}
-  .flick {{ animation: fl 4s infinite steps(1); }}
-  @keyframes fl {{ 0%,100%{{opacity:1}} 41%{{opacity:.3}} 42%{{opacity:1}} 44%{{opacity:.5}} 45%{{opacity:1}} }}
-</style>
-<g filter="url(#glow)" class="flick">
-  <text x="4" y="40" class="p">&gt;_</text>
-  <text x="54" y="40" class="t">{escape(label)}</text>
-</g>
-<rect x="{60 + len(label) * 19}" y="31" width="{w}" height="2" fill="url(#l)"/>
-<circle cy="32" r="4" fill="{accent}" filter="url(#glow)">
-  <animate attributeName="cx" values="{60 + len(label) * 19};{w - 20}" dur="3s" repeatCount="indefinite"/>
-  <animate attributeName="opacity" values="1;1;0" keyTimes="0;0.7;1" dur="3s" repeatCount="indefinite"/>
-</circle>
+# ---------------------------------------------------------------- compact cards
+
+def compact(t: Theme, name: str, repo: str, logo_key: str, lang: str, desc: str) -> str:
+    w, h = 600, 272
+    lines = wrap(desc, 46)[:3]
+    desc_svg = "".join(
+        f'<text x="36" y="{118 + i * 29}" class="sans" font-size="20">{escape(line)}</text>'
+        for i, line in enumerate(lines)
+    )
+    return finish(f"""{svg_open(w, h)}
+{style(t)}
+<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="16" fill="{t.surface}" stroke="{t.border}" stroke-width="1.5" />
+<text x="34" y="74" class="serif" font-size="50" letter-spacing="-0.5">{escape(name)}</text>
+{desc_svg}
+<line x1="36" y1="204" x2="{w - 36}" y2="204" stroke="{t.border}" stroke-width="1.2" />
+{logo(logo_key, t, 36, 222, 24)}
+<text x="70" y="240" class="mono" font-size="16">{escape(lang)}</text>
+<text x="{w - 36}" y="240" class="mono" font-size="16" text-anchor="end">inbesat/{escape(repo)}</text>
 </svg>
-"""
+""")
 
 
-def footer() -> str:
+# ---------------------------------------------------------------- stack
+
+def stack(t: Theme) -> str:
+    w, h = 1200, 200
+    tile = 104
+    gap_group = 44
+    parts = []
+    x = 0
+    for label, items in STACK:
+        parts.append(f'<text x="{x + 2}" y="26" class="mono" font-size="17">{escape(label)}</text>')
+        parts.append(f'<line x1="{x}" y1="42" x2="{x + tile * len(items) - 16}" y2="42" stroke="{t.line}" stroke-width="1.2" />')
+        for key, name in items:
+            cx = x + (tile - 16) / 2
+            parts.append(logo(key, t, cx - 26, 70, 52))
+            parts.append(f'<text x="{cx}" y="166" class="sans" font-size="18" text-anchor="middle">{escape(name)}</text>')
+            x += tile
+        x += gap_group - 16
+    return finish(f"""{svg_open(w, h)}
+{style(t)}
+{''.join(parts)}
+</svg>
+""")
+
+
+# ---------------------------------------------------------------- footer
+
+def footer(t: Theme) -> str:
     w, h = 1200, 120
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">
-<defs>
-  <linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="{PINK}"/><stop offset="0.5" stop-color="{PURPLE}"/><stop offset="1" stop-color="{CYAN}"/></linearGradient>
-  <filter id="glow" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-</defs>
-<style>
-  .t {{ font: 700 22px {MONO}; fill: {INK}; letter-spacing: 3px; }}
-  .wave {{ animation: wv 6s ease-in-out infinite; }}
-  @keyframes wv {{ 50% {{ transform: translateX(-60px); }} }}
-</style>
-<path class="wave" d="M-100 70 Q 50 40 200 70 T 500 70 T 800 70 T 1100 70 T 1400 70" fill="none" stroke="url(#g)" stroke-width="2.5" filter="url(#glow)"/>
-<path class="wave" style="animation-delay:-3s" d="M-100 80 Q 50 110 200 80 T 500 80 T 800 80 T 1100 80 T 1400 80" fill="none" stroke="url(#g)" stroke-width="1.5" opacity="0.5"/>
-<text x="{w // 2}" y="34" text-anchor="middle" class="t" filter="url(#glow)">[ EOF ] thanks for scrolling — go build something</text>
+    return finish(f"""{svg_open(w, h)}
+{style(t)}
+<line x1="0" y1="40" x2="{w - 16}" y2="40" stroke="{t.line}" stroke-width="1.5" />
+<circle cx="{w - 10}" cy="40" r="7" fill="none" stroke="{t.accent}" stroke-width="2.5" />
+<text x="0" y="92" class="serif" font-size="40">That's the log so far.</text>
+<text x="{w - 2}" y="92" class="mono" font-size="15" text-anchor="end">graphics built by scripts/build_assets.py</text>
 </svg>
-"""
+""")
 
 
-PROJECTS = [
-    ("⚒️", "forge", "A from-scratch, open-source CLI coding agent. Event-sourced sessions, permission-first tools, plugins for everything.", ["TypeScript", "Bun", "CLI"], PINK, "Munchkin-CLI"),
-    ("🧬", "RepoSplice", "Multi-repo composition engine with AI-assisted stitching: pull pieces from many repos into one working project.", ["TypeScript", "Bun", "MCP"], CYAN, "RepoSplice-"),
-    ("🦾", "JARVIS", "Local-first agentic desktop assistant. Voice control, screen vision and mouse/keyboard automation behind an arc-reactor HUD.", ["Python", "Voice", "Vision"], YELLOW, "Jarvis-agent"),
-    ("🤖", "ULTRON", "Autonomous personal AI ecosystem: event bus, cognitive loop, long-term memory, perception and computer control.", ["Python", "ChromaDB", "Agents"], PINK, "ULTRON"),
-    ("🌊", "SafeSphere", "AI disaster-response platform (Bharat Shakti Hackathon). Flood forecasts, PostGIS maps, FM/SMS/push alerts and RAG.", ["TypeScript", "PostGIS", "RAG"], CYAN, "Disaster-management-"),
-    ("📄", "Resume Scanner", "AI resume screener and job copilot: scores resumes against job descriptions, audits ATS readiness, rewrites bullets.", ["Next.js", "TypeScript", "LLM"], YELLOW, "RESUME-SCANNER"),
-    ("📈", "ArbitrageIQ", "Decision support for ecommerce resellers: per-SKU contribution profit with fees, GST and refunds baked in.", ["Python", "FastAPI", "React"], PINK, "ArbitrageIQ"),
-    ("🐧", "Waddlebyte", "Agency website with smooth-scroll motion design: React 19, Vite, Tailwind v4, Motion and Lenis.", ["React", "Tailwind", "Motion"], CYAN, "website-buisness"),
-]
-
-HEADERS = [
-    ("whoami", "WHOAMI", PINK),
-    ("projects", "PROJECTS", CYAN),
-    ("stack", "STACK", YELLOW),
-    ("stats", "STATS", PINK),
-    ("contrib3d", "CONTRIBUTIONS // 3D", CYAN),
-    ("snake", "SNAKE.EXE", PURPLE),
-]
+HEADERS = {
+    "h-work": ("Selected work", f"{len(FEATURED) + len(COMPACT)} repositories"),
+    "h-stack": ("Toolbox", "what the repos are built with"),
+    "h-activity": ("Activity", "live from the GitHub API"),
+}
 
 
 def main() -> None:
-    OUT.mkdir(exist_ok=True)
-    files = {"hero.svg": hero(), "terminal.svg": terminal(), "footer.svg": footer()}
-    for i, (icon, name, desc, tags, accent, _repo) in enumerate(PROJECTS, 1):
-        files[f"card-{i:02d}.svg"] = card(i, icon, name, desc, tags, accent)
-    for slug, label, accent in HEADERS:
-        files[f"h-{slug}.svg"] = header(label, accent)
-    for fname, content in files.items():
-        (OUT / fname).write_text(content, encoding="utf-8", newline="\n")
-    print(f"wrote {len(files)} files to {OUT}")
+    count = 0
+    for t in (DARK, LIGHT):
+        out = OUT / t.name
+        out.mkdir(parents=True, exist_ok=True)
+        files = {"hero": hero(t), "stack": stack(t), "footer": footer(t)}
+        for slug, (title, note) in HEADERS.items():
+            files[slug] = header(t, title, note)
+        for i, p in enumerate(FEATURED, 1):
+            files[f"featured-{i}"] = featured(t, i, p)
+        for i, c in enumerate(COMPACT, 1):
+            files[f"card-{i}"] = compact(t, *c)
+        for slug, svg in files.items():
+            (out / f"{slug}.svg").write_text(svg, encoding="utf-8", newline="\n")
+            count += 1
+    print(f"wrote {count} files")
 
 
 if __name__ == "__main__":

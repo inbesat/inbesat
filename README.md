@@ -1,59 +1,31 @@
-<div align="center">
+<a href="https://github.com/inbesat/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/dark/hero.svg"/><img src="assets/light/hero.svg" width="100%" alt="Inbesat. I build AI agents and the tools around them. Assistants that run on your own machine, a CLI coding agent written from scratch, and full-stack apps."/></picture></a>
 
-<img src="assets/hero.svg" width="100%" alt="INBESAT"/>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/dark/h-work.svg"/><img src="assets/light/h-work.svg" width="100%" alt="Selected work"/></picture>
 
-<a href="https://github.com/inbesat/"><img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&pause=900&color=05D9E8&center=true&vCenter=true&width=700&lines=%3E+booting+inbesat.exe+...;%3E+loading+AI+agents+%5B%E2%96%88%E2%96%88%E2%96%88%E2%96%88%E2%96%88%E2%96%88%E2%96%88%E2%96%88%5D+100%25;%3E+compiling+side+projects+...+done;%3E+ready.+let%27s+build+something+wild." alt="typing"/></a>
+<a href="https://github.com/inbesat/Munchkin-CLI"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/dark/featured-1.svg"/><img src="assets/light/featured-1.svg" width="100%" alt="forge: A CLI coding agent written from scratch. Every session is an event log you can replay, every tool asks before it acts, and almost everything is a plugin."/></picture></a>
 
-<img src="https://komarev.com/ghpvc/?username=inbesat&label=VISITORS&color=ff2a6d&style=for-the-badge" alt="visitors"/>
-<a href="https://github.com/inbesat/?tab=followers"><img src="https://img.shields.io/github/followers/inbesat?label=FOLLOWERS&style=for-the-badge&color=7b2ff7&labelColor=07020f" alt="followers"/></a>
-<a href="https://github.com/inbesat/?tab=repositories"><img src="https://img.shields.io/badge/REPOS-8%2B-05d9e8?style=for-the-badge&labelColor=07020f" alt="repos"/></a>
+<a href="https://github.com/inbesat/Jarvis-agent"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/dark/featured-2.svg"/><img src="assets/light/featured-2.svg" width="100%" alt="JARVIS: A desktop assistant that runs on your own machine. It listens, reads the screen, moves the mouse and keyboard, and keeps a memory of the conversation."/></picture></a>
 
-</div>
-
-<img src="assets/h-whoami.svg" width="100%" alt="whoami"/>
-
-<img src="assets/terminal.svg" width="100%" alt="terminal"/>
-
-<img src="assets/h-projects.svg" width="100%" alt="projects"/>
-
-<p align="center">
-<a href="https://github.com/inbesat/Munchkin-CLI"><img src="assets/card-01.svg" width="49%" alt="forge"/></a> <a href="https://github.com/inbesat/RepoSplice-"><img src="assets/card-02.svg" width="49%" alt="RepoSplice"/></a>
-<a href="https://github.com/inbesat/Jarvis-agent"><img src="assets/card-03.svg" width="49%" alt="JARVIS"/></a> <a href="https://github.com/inbesat/ULTRON"><img src="assets/card-04.svg" width="49%" alt="ULTRON"/></a>
-<a href="https://github.com/inbesat/Disaster-management-"><img src="assets/card-05.svg" width="49%" alt="SafeSphere"/></a> <a href="https://github.com/inbesat/RESUME-SCANNER"><img src="assets/card-06.svg" width="49%" alt="Resume Scanner"/></a>
-<a href="https://github.com/inbesat/ArbitrageIQ"><img src="assets/card-07.svg" width="49%" alt="ArbitrageIQ"/></a> <a href="https://github.com/inbesat/website-buisness"><img src="assets/card-08.svg" width="49%" alt="Waddlebyte"/></a>
+<p>
+<a href="https://github.com/inbesat/RepoSplice-"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/dark/card-1.svg"/><img src="assets/light/card-1.svg" width="49%" alt="RepoSplice: Pulls pieces out of several repositories and stitches them into one working project."/></picture></a> <a href="https://github.com/inbesat/ULTRON"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/dark/card-2.svg"/><img src="assets/light/card-2.svg" width="49%" alt="ULTRON: A personal AI system with an event bus, a planning loop, long-term memory and computer control."/></picture></a>
+<a href="https://github.com/inbesat/Disaster-management-"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/dark/card-3.svg"/><img src="assets/light/card-3.svg" width="49%" alt="SafeSphere: Flood response for Patna, built at the Bharat Shakti Hackathon: forecasts, PostGIS maps, FM/SMS alerts."/></picture></a> <a href="https://github.com/inbesat/RESUME-SCANNER"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/dark/card-4.svg"/><img src="assets/light/card-4.svg" width="49%" alt="Resume Scanner: Scores a resume against a job description, checks ATS readiness and rewrites weak bullet points."/></picture></a>
+<a href="https://github.com/inbesat/ArbitrageIQ"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/dark/card-5.svg"/><img src="assets/light/card-5.svg" width="49%" alt="ArbitrageIQ: Shows a reseller which SKUs actually make money once fees, GST and refunds are counted."/></picture></a> <a href="https://github.com/inbesat/website-buisness"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/dark/card-6.svg"/><img src="assets/light/card-6.svg" width="49%" alt="Waddlebyte: Marketing site for a small web studio, with the whole design and copy driven by one config file."/></picture></a>
 </p>
 
-<img src="assets/h-stack.svg" width="100%" alt="stack"/>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/dark/h-stack.svg"/><img src="assets/light/h-stack.svg" width="100%" alt="Toolbox"/></picture>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/dark/stack.svg"/><img src="assets/light/stack.svg" width="100%" alt="TypeScript, Python, React, Next.js, Vite, Tailwind, FastAPI, Bun, PostgreSQL, SQLite"/></picture>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/dark/h-activity.svg"/><img src="assets/light/h-activity.svg" width="100%" alt="Activity"/></picture>
 
 <p align="center">
-  <img src="https://skillicons.dev/icons?i=ts,js,python,react,nextjs,vite,tailwind,nodejs,bun,fastapi,postgres,sqlite,docker,git,github,vscode&perline=8&theme=dark" alt="stack"/>
-</p>
-
-<img src="assets/h-stats.svg" width="100%" alt="stats"/>
-
-<p align="center">
-  <img height="170" src="https://github-readme-stats.vercel.app/api?username=inbesat&show_icons=true&hide_border=false&count_private=true&bg_color=07020f&title_color=ff2a6d&icon_color=05d9e8&text_color=d1f7ff&border_color=2a1b4a&ring_color=ff2a6d" alt="stats"/>
-  <img height="170" src="https://github-readme-stats.vercel.app/api/top-langs/?username=inbesat&layout=compact&langs_count=6&bg_color=07020f&title_color=ff2a6d&icon_color=05d9e8&text_color=d1f7ff&border_color=2a1b4a&ring_color=ff2a6d" alt="languages"/>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="https://github-readme-stats.vercel.app/api?username=inbesat&show_icons=true&count_private=true&bg_color=00000000&title_color=eceae4&text_color=b0aea6&icon_color=ff6a33&border_color=30363d&ring_color=ff6a33"/><img src="https://github-readme-stats.vercel.app/api?username=inbesat&show_icons=true&count_private=true&bg_color=00000000&title_color=1d1c1a&text_color=4f4d48&icon_color=e8541c&border_color=d6d3cb&ring_color=e8541c" alt="GitHub stats" height="170"/></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="https://github-readme-stats.vercel.app/api/top-langs/?username=inbesat&layout=compact&langs_count=6&bg_color=00000000&title_color=eceae4&text_color=b0aea6&icon_color=ff6a33&border_color=30363d&ring_color=ff6a33"/><img src="https://github-readme-stats.vercel.app/api/top-langs/?username=inbesat&layout=compact&langs_count=6&bg_color=00000000&title_color=1d1c1a&text_color=4f4d48&icon_color=e8541c&border_color=d6d3cb&ring_color=e8541c" alt="Most used languages" height="170"/></picture>
 </p>
 <p align="center">
-  <img src="https://streak-stats.demolab.com?user=inbesat&background=07020f&border=2a1b4a&ring=ff2a6d&fire=05d9e8&currStreakNum=ffffff&sideNums=ffffff&currStreakLabel=05d9e8&sideLabels=d1f7ff&dates=8a7fb0&stroke=2a1b4a" alt="streak"/>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="https://streak-stats.demolab.com?user=inbesat&background=00000000&border=30363d&ring=ff6a33&fire=ff6a33&currStreakNum=eceae4&sideNums=eceae4&currStreakLabel=ff7d4d&sideLabels=b0aea6&dates=8f8d86&stroke=30363d"/><img src="https://streak-stats.demolab.com?user=inbesat&background=00000000&border=d6d3cb&ring=e8541c&fire=e8541c&currStreakNum=1d1c1a&sideNums=1d1c1a&currStreakLabel=b93c0c&sideLabels=4f4d48&dates=66645e&stroke=d6d3cb" alt="Contribution streak"/></picture>
 </p>
 
-<img src="assets/h-contrib3d.svg" width="100%" alt="3d contributions"/>
+<picture><source media="(prefers-color-scheme: dark)" srcset="profile-3d-contrib/profile-ink-dark.svg"/><img src="profile-3d-contrib/profile-ink-light.svg" alt="3D contribution calendar" width="100%"/></picture>
 
-<p align="center">
-  <img src="profile-3d-contrib/profile-night-rainbow.svg" width="100%" alt="3D contribution graph"/>
-</p>
-
-<img src="assets/h-snake.svg" width="100%" alt="snake"/>
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/inbesat/inbesat/output/github-snake-dark.svg"/>
-    <img alt="contribution snake" src="https://raw.githubusercontent.com/inbesat/inbesat/output/github-snake.svg"/>
-  </picture>
-</p>
-
-<img src="assets/footer.svg" width="100%" alt="EOF"/>
-
-<!-- animated graphics are generated by scripts/build_assets.py -->
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/dark/footer.svg"/><img src="assets/light/footer.svg" width="100%" alt="That's the log so far."/></picture>
