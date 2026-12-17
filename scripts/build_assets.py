@@ -89,7 +89,20 @@ CLASS_FONTS = {
     'class="mono"': "IBM Plex Mono",
 }
 
-REDUCED = "@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }"
+# Shared motion. Purpose: entrances guide the eye top to bottom; the slow
+# "runner" (an accent highlight travelling along a border or rule) is the one
+# ambient loop, so images that load below the fold still show life when seen.
+MOTION = """
+.reveal { animation: rv .8s cubic-bezier(.2,.7,.2,1) both; animation-delay: var(--d, 0s); }
+@keyframes rv { from { opacity: 0; transform: translateY(12px); } }
+.runner { stroke-dasharray: 90 1310; animation: run 7s cubic-bezier(.45,0,.25,1) infinite; animation-delay: var(--d, 0s); }
+@keyframes run { from { stroke-dashoffset: 90; } 60%, 100% { stroke-dashoffset: -1310; } }
+.edge { stroke-dasharray: 140 860; animation: edge 9s linear infinite; animation-delay: var(--d, 0s); }
+@keyframes edge { to { stroke-dashoffset: -1000; } }
+.ring { transform-box: fill-box; transform-origin: center; animation: ring 2.8s ease-out infinite; }
+@keyframes ring { from { opacity: .7; transform: scale(1); } to { opacity: 0; transform: scale(2.6); } }
+"""
+REDUCED = MOTION + "@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }"
 
 
 def font_css(body: str) -> str:
@@ -259,6 +272,7 @@ def hero(t: Theme) -> str:
 <line x1="{x0}" y1="{line_y}" x2="{head_x}" y2="{line_y}" stroke="{t.line}" stroke-width="2" class="draw" />
 {''.join(nodes)}
 <g class="node" style="animation-delay:{head_delay:.2f}s">
+  <circle cx="{head_x}" cy="{line_y}" r="9" fill="none" stroke="{t.accent}" stroke-width="2.5" class="ring" />
   <circle cx="{head_x}" cy="{line_y}" r="9" fill="none" stroke="{t.accent}" stroke-width="2.5" />
   <circle cx="{head_x}" cy="{line_y}" r="4" fill="{t.accent}" />
   <text x="{head_x}" y="{line_y - 22}" class="mono" font-size="16" text-anchor="middle" style="fill:{t.accent_text}">next</text>
@@ -273,9 +287,10 @@ def header(t: Theme, title: str, note: str) -> str:
     w, h = 1200, 112
     return finish(f"""{svg_open(w, h)}
 {style(t)}
-<text x="0" y="62" class="serif" font-size="58" letter-spacing="-0.5">{escape(title)}</text>
-<text x="{w - 2}" y="62" class="mono" font-size="18" text-anchor="end">{escape(note)}</text>
+<text x="0" y="62" class="serif reveal" font-size="58" letter-spacing="-0.5">{escape(title)}</text>
+<text x="{w - 2}" y="62" class="mono reveal" style="--d:.2s" font-size="18" text-anchor="end">{escape(note)}</text>
 <line x1="0" y1="92" x2="{w}" y2="92" stroke="{t.line}" stroke-width="1.5" />
+<line x1="0" y1="92" x2="{w}" y2="92" stroke="{t.accent}" stroke-width="2" stroke-linecap="round" pathLength="1400" class="runner" />
 <circle cx="6" cy="92" r="5" fill="{t.accent}" />
 </svg>
 """)
@@ -295,17 +310,18 @@ def featured(t: Theme, idx: int, p: dict) -> str:
     for i, (k, v) in enumerate(p["spec"]):
         y = top + i * 46
         rows.append(
-            f'<text x="784" y="{y}" class="mono" font-size="18">{escape(k)}</text>'
+            f'<g class="reveal" style="--d:{0.25 + i * 0.1:.2f}s"><text x="784" y="{y}" class="mono" font-size="18">{escape(k)}</text>'
             f'<text x="1150" y="{y}" class="sans-b" font-size="21" text-anchor="end">{escape(v)}</text>'
-            f'<line x1="784" y1="{y + 17}" x2="1150" y2="{y + 17}" stroke="{t.border}" stroke-width="1.2" />'
+            f'<line x1="784" y1="{y + 17}" x2="1150" y2="{y + 17}" stroke="{t.border}" stroke-width="1.2" /></g>'
         )
     return finish(f"""{svg_open(w, h)}
 {style(t)}
 <rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="18" fill="{t.surface}" stroke="{t.border}" stroke-width="1.5" />
-<text x="48" y="64" class="mono" font-size="18">0{idx}  /  inbesat/{escape(p['repo'])}</text>
+<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="18" fill="none" stroke="{t.accent}" stroke-width="2" stroke-linecap="round" pathLength="1000" class="edge" style="--d:-{idx * 3}s" />
+<g class="reveal"><text x="48" y="64" class="mono" font-size="18">0{idx}  /  inbesat/{escape(p['repo'])}</text>
 <text x="44" y="146" class="serif" font-size="80" letter-spacing="-1">{escape(p['name'])}</text>
 {logo(p['logo'], t, 664, 40, 40)}
-{desc_svg}
+{desc_svg}</g>
 <line x1="740" y1="44" x2="740" y2="{h - 44}" stroke="{t.border}" stroke-width="1.2" />
 {''.join(rows)}
 </svg>
@@ -314,7 +330,7 @@ def featured(t: Theme, idx: int, p: dict) -> str:
 
 # ---------------------------------------------------------------- compact cards
 
-def compact(t: Theme, name: str, repo: str, logo_key: str, lang: str, desc: str) -> str:
+def compact(t: Theme, idx: int, name: str, repo: str, logo_key: str, lang: str, desc: str) -> str:
     w, h = 600, 272
     lines = wrap(desc, 46)[:3]
     desc_svg = "".join(
@@ -324,12 +340,15 @@ def compact(t: Theme, name: str, repo: str, logo_key: str, lang: str, desc: str)
     return finish(f"""{svg_open(w, h)}
 {style(t)}
 <rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="16" fill="{t.surface}" stroke="{t.border}" stroke-width="1.5" />
+<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="16" fill="none" stroke="{t.accent}" stroke-width="2" stroke-linecap="round" pathLength="1000" class="edge" style="--d:-{idx * 1.5}s" />
+<g class="reveal" style="--d:{0.1 * idx:.1f}s">
 <text x="34" y="74" class="serif" font-size="50" letter-spacing="-0.5">{escape(name)}</text>
 {desc_svg}
 <line x1="36" y1="204" x2="{w - 36}" y2="204" stroke="{t.border}" stroke-width="1.2" />
 {logo(logo_key, t, 36, 222, 24)}
 <text x="70" y="240" class="mono" font-size="16">{escape(lang)}</text>
 <text x="{w - 36}" y="240" class="mono" font-size="16" text-anchor="end">inbesat/{escape(repo)}</text>
+</g>
 </svg>
 """)
 
@@ -342,13 +361,15 @@ def stack(t: Theme) -> str:
     gap_group = 44
     parts = []
     x = 0
+    n = 0
     for label, items in STACK:
         parts.append(f'<text x="{x + 2}" y="26" class="mono" font-size="17">{escape(label)}</text>')
         parts.append(f'<line x1="{x}" y1="42" x2="{x + tile * len(items) - 16}" y2="42" stroke="{t.line}" stroke-width="1.2" />')
         for key, name in items:
             cx = x + (tile - 16) / 2
-            parts.append(logo(key, t, cx - 26, 70, 52))
-            parts.append(f'<text x="{cx}" y="166" class="sans" font-size="18" text-anchor="middle">{escape(name)}</text>')
+            parts.append(f'<g class="reveal" style="--d:{n * 0.07:.2f}s">' + logo(key, t, cx - 26, 70, 52)
+                         + f'<text x="{cx}" y="166" class="sans" font-size="18" text-anchor="middle">{escape(name)}</text></g>')
+            n += 1
             x += tile
         x += gap_group - 16
     return finish(f"""{svg_open(w, h)}
@@ -365,8 +386,9 @@ def footer(t: Theme) -> str:
     return finish(f"""{svg_open(w, h)}
 {style(t)}
 <line x1="0" y1="40" x2="{w - 16}" y2="40" stroke="{t.line}" stroke-width="1.5" />
+<line x1="0" y1="40" x2="{w - 16}" y2="40" stroke="{t.accent}" stroke-width="2" stroke-linecap="round" pathLength="1400" class="runner" />
 <circle cx="{w - 10}" cy="40" r="7" fill="none" stroke="{t.accent}" stroke-width="2.5" />
-<text x="0" y="92" class="serif" font-size="40">That's the log so far.</text>
+<text x="0" y="92" class="serif reveal" font-size="40">That's the log so far.</text>
 <text x="{w - 2}" y="92" class="mono" font-size="15" text-anchor="end">graphics built by scripts/build_assets.py</text>
 </svg>
 """)
@@ -390,7 +412,7 @@ def main() -> None:
         for i, p in enumerate(FEATURED, 1):
             files[f"featured-{i}"] = featured(t, i, p)
         for i, c in enumerate(COMPACT, 1):
-            files[f"card-{i}"] = compact(t, *c)
+            files[f"card-{i}"] = compact(t, i, *c)
         for slug, svg in files.items():
             (out / f"{slug}.svg").write_text(svg, encoding="utf-8", newline="\n")
             count += 1
