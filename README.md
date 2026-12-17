@@ -1,116 +1,59 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0f2027,50:203a43,100:2c5364&height=200&section=header&text=Hey,%20I'm%20Inbesat&fontSize=48&fontColor=ffffff&animation=fadeIn&fontAlignY=38&desc=I%20build%20AI%20agents,%20dev%20tools%20and%20things%20that%20ship&descAlignY=58&descSize=18" width="100%"/>
+<img src="assets/hero.svg" width="100%" alt="INBESAT"/>
 
-<a href="https://git.io/typing-svg"><img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=24&pause=1000&color=36BCF7&center=true&vCenter=true&width=600&lines=I+build+local-first+AI+agents+%F0%9F%A4%96;I+write+CLI+tools+from+scratch+%E2%9A%99%EF%B8%8F;TypeScript+%2B+Python+all+day;Hackathons+%7C+side+projects+%7C+late+nights" alt="Typing SVG" /></a>
+<a href="https://github.com/inbesat/"><img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&pause=900&color=05D9E8&center=true&vCenter=true&width=700&lines=%3E+booting+inbesat.exe+...;%3E+loading+AI+agents+%5B%E2%96%88%E2%96%88%E2%96%88%E2%96%88%E2%96%88%E2%96%88%E2%96%88%E2%96%88%5D+100%25;%3E+compiling+side+projects+...+done;%3E+ready.+let%27s+build+something+wild." alt="typing"/></a>
 
-<br/>
-
-<img src="https://komarev.com/ghpvc/?username=inbesat&label=Profile%20views&color=36bcf7&style=flat" alt="profile views" />
-<a href="https://github.com/inbesat?tab=followers"><img src="https://img.shields.io/github/followers/inbesat?label=Followers&style=flat&color=36bcf7" alt="followers" /></a>
+<img src="https://komarev.com/ghpvc/?username=inbesat&label=VISITORS&color=ff2a6d&style=for-the-badge" alt="visitors"/>
+<a href="https://github.com/inbesat/?tab=followers"><img src="https://img.shields.io/github/followers/inbesat?label=FOLLOWERS&style=for-the-badge&color=7b2ff7&labelColor=07020f" alt="followers"/></a>
+<a href="https://github.com/inbesat/?tab=repositories"><img src="https://img.shields.io/badge/REPOS-8%2B-05d9e8?style=for-the-badge&labelColor=07020f" alt="repos"/></a>
 
 </div>
 
----
+<img src="assets/h-whoami.svg" width="100%" alt="whoami"/>
 
-### 🧑‍💻 About me
+<img src="assets/terminal.svg" width="100%" alt="terminal"/>
 
-```ts
-const inbesat = {
-  building:   ["AI agents", "developer tools", "full-stack web apps"],
-  languages:  ["TypeScript", "Python", "HTML/CSS"],
-  likes:      ["local-first software", "CLIs", "hackathons"],
-  currently:  "shipping side projects one commit at a time",
-};
-```
-
-### 🚀 Things I've built
-
-<table>
-<tr>
-<td width="50%" valign="top">
-
-#### ⚒️ [Munchkin-CLI (forge)](https://github.com/inbesat/Munchkin-CLI)
-A from-scratch, open-source CLI coding agent. TypeScript on Bun, event-sourced sessions, permission-first tooling, plugins for everything.
-
-</td>
-<td width="50%" valign="top">
-
-#### 🧬 [RepoSplice](https://github.com/inbesat/RepoSplice-)
-Multi-repo composition engine with AI-assisted stitching. Pull pieces from several repos into one working project.
-
-</td>
-</tr>
-<tr>
-<td valign="top">
-
-#### 🦾 [JARVIS](https://github.com/inbesat/Jarvis-agent)
-Local-first agentic desktop assistant: voice control, screen vision, mouse/keyboard automation, behind an arc-reactor style HUD.
-
-</td>
-<td valign="top">
-
-#### 🤖 [ULTRON](https://github.com/inbesat/ULTRON)
-An autonomous personal AI ecosystem: event bus, cognitive loop, memory (SQLite + ChromaDB + Obsidian), perception and computer control.
-
-</td>
-</tr>
-<tr>
-<td valign="top">
-
-#### 🌊 [SafeSphere](https://github.com/inbesat/Disaster-management-)
-AI disaster-response platform built for the Bharat Shakti Hackathon. Flood forecasts, PostGIS maps, FM/SMS/push alerts and a RAG knowledge base.
-
-</td>
-<td valign="top">
-
-#### 📄 [Resume Scanner](https://github.com/inbesat/RESUME-SCANNER)
-AI resume screener and job-application copilot: scores resumes against job descriptions, audits ATS readiness, rewrites bullet points.
-
-</td>
-</tr>
-<tr>
-<td valign="top">
-
-#### 📈 [ArbitrageIQ](https://github.com/inbesat/ArbitrageIQ)
-Decision-support tool for ecommerce resellers: per-SKU contribution profit with fees, GST and refunds. FastAPI + React.
-
-</td>
-<td valign="top">
-
-#### 🐧 [Waddlebyte](https://github.com/inbesat/website-buisness)
-Agency website built with React 19, Vite, Tailwind v4, Motion and Lenis smooth scrolling.
-
-</td>
-</tr>
-</table>
-
-### 🛠️ Tech I use
+<img src="assets/h-projects.svg" width="100%" alt="projects"/>
 
 <p align="center">
-  <img src="https://skillicons.dev/icons?i=ts,js,python,react,nextjs,vite,tailwind,nodejs,bun,fastapi,postgres,sqlite,git,github,vscode&perline=8" />
+<a href="https://github.com/inbesat/Munchkin-CLI"><img src="assets/card-01.svg" width="49%" alt="forge"/></a> <a href="https://github.com/inbesat/RepoSplice-"><img src="assets/card-02.svg" width="49%" alt="RepoSplice"/></a>
+<a href="https://github.com/inbesat/Jarvis-agent"><img src="assets/card-03.svg" width="49%" alt="JARVIS"/></a> <a href="https://github.com/inbesat/ULTRON"><img src="assets/card-04.svg" width="49%" alt="ULTRON"/></a>
+<a href="https://github.com/inbesat/Disaster-management-"><img src="assets/card-05.svg" width="49%" alt="SafeSphere"/></a> <a href="https://github.com/inbesat/RESUME-SCANNER"><img src="assets/card-06.svg" width="49%" alt="Resume Scanner"/></a>
+<a href="https://github.com/inbesat/ArbitrageIQ"><img src="assets/card-07.svg" width="49%" alt="ArbitrageIQ"/></a> <a href="https://github.com/inbesat/website-buisness"><img src="assets/card-08.svg" width="49%" alt="Waddlebyte"/></a>
 </p>
 
-### 📊 GitHub stats
+<img src="assets/h-stack.svg" width="100%" alt="stack"/>
 
 <p align="center">
-  <img height="165" src="https://github-readme-stats.vercel.app/api?username=inbesat&show_icons=true&theme=tokyonight&hide_border=true&count_private=true" />
-  <img height="165" src="https://github-readme-stats.vercel.app/api/top-langs/?username=inbesat&layout=compact&theme=tokyonight&hide_border=true&langs_count=6" />
+  <img src="https://skillicons.dev/icons?i=ts,js,python,react,nextjs,vite,tailwind,nodejs,bun,fastapi,postgres,sqlite,docker,git,github,vscode&perline=8&theme=dark" alt="stack"/>
 </p>
+
+<img src="assets/h-stats.svg" width="100%" alt="stats"/>
 
 <p align="center">
-  <img src="https://streak-stats.demolab.com?user=inbesat&theme=tokyonight&hide_border=true" />
+  <img height="170" src="https://github-readme-stats.vercel.app/api?username=inbesat&show_icons=true&hide_border=false&count_private=true&bg_color=07020f&title_color=ff2a6d&icon_color=05d9e8&text_color=d1f7ff&border_color=2a1b4a&ring_color=ff2a6d" alt="stats"/>
+  <img height="170" src="https://github-readme-stats.vercel.app/api/top-langs/?username=inbesat&layout=compact&langs_count=6&bg_color=07020f&title_color=ff2a6d&icon_color=05d9e8&text_color=d1f7ff&border_color=2a1b4a&ring_color=ff2a6d" alt="languages"/>
+</p>
+<p align="center">
+  <img src="https://streak-stats.demolab.com?user=inbesat&background=07020f&border=2a1b4a&ring=ff2a6d&fire=05d9e8&currStreakNum=ffffff&sideNums=ffffff&currStreakLabel=05d9e8&sideLabels=d1f7ff&dates=8a7fb0&stroke=2a1b4a" alt="streak"/>
 </p>
 
-### 🐍 Contribution snake
+<img src="assets/h-contrib3d.svg" width="100%" alt="3d contributions"/>
+
+<p align="center">
+  <img src="profile-3d-contrib/profile-night-rainbow.svg" width="100%" alt="3D contribution graph"/>
+</p>
+
+<img src="assets/h-snake.svg" width="100%" alt="snake"/>
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/inbesat/inbesat/output/github-snake-dark.svg" />
-    <img alt="contribution snake" src="https://raw.githubusercontent.com/inbesat/inbesat/output/github-snake.svg" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/inbesat/inbesat/output/github-snake-dark.svg"/>
+    <img alt="contribution snake" src="https://raw.githubusercontent.com/inbesat/inbesat/output/github-snake.svg"/>
   </picture>
 </p>
 
-<div align="center">
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:2c5364,50:203a43,100:0f2027&height=120&section=footer" width="100%"/>
-</div>
+<img src="assets/footer.svg" width="100%" alt="EOF"/>
+
+<!-- animated graphics are generated by scripts/build_assets.py -->

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="200" viewBox="0 0 460 200">
+<defs>
+  <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#05d9e8"/><stop offset="0.5" stop-color="#7b2ff7"/><stop offset="1" stop-color="#05d9e8"/></linearGradient>
+  <radialGradient id="glow" cx="1" cy="0" r="1"><stop offset="0" stop-color="#05d9e8" stop-opacity="0.28"/><stop offset="0.6" stop-color="#05d9e8" stop-opacity="0"/></radialGradient>
+  <pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#ffffff" fill-opacity="0.06"/></pattern>
+</defs>
+<style>
+  .name { font: 800 24px 'Segoe UI', Ubuntu, 'Helvetica Neue', Arial, sans-serif; fill: #fff; }
+  .desc { font: 400 14px 'Segoe UI', Ubuntu, 'Helvetica Neue', Arial, sans-serif; fill: #b9c2dc; }
+  .tag { font: 600 12px Consolas, 'SF Mono', Menlo, 'DejaVu Sans Mono', monospace; fill: #d1f7ff; }
+  .idx { font: 700 13px Consolas, 'SF Mono', Menlo, 'DejaVu Sans Mono', monospace; fill: #05d9e8; letter-spacing: 2px; }
+  .run { stroke-dasharray: 140 1180; animation: run 5s linear infinite; animation-delay: -5.6s; }
+  @keyframes run { to { stroke-dashoffset: -1320; } }
+  .in { animation: in .9s cubic-bezier(.2,.8,.2,1) both; animation-delay: 1.20s; }
+  @keyframes in { from { opacity: 0; transform: translateY(10px); } }
+  .blink { animation: b 1.6s ease-in-out infinite; }
+  @keyframes b { 50% { opacity: .25; } }
+</style>
+<rect x="1" y="1" width="458" height="198" rx="16" fill="#07020f"/>
+<rect x="1" y="1" width="458" height="198" rx="16" fill="url(#dots)"/>
+<rect x="1" y="1" width="458" height="198" rx="16" fill="url(#glow)"/>
+<rect x="1" y="1" width="458" height="198" rx="16" fill="none" stroke="#2a1b4a" stroke-width="2"/>
+<rect x="1" y="1" width="458" height="198" rx="16" fill="none" stroke="url(#g)" stroke-width="2.5" pathLength="1320" class="run"/>
+<g class="in">
+  <text x="26" y="36" class="idx">08 //</text>
+  <circle cx="430" cy="31" r="4" fill="#05d9e8" class="blink"/>
+  <text x="26" y="76" class="name">🐧 Waddlebyte</text>
+  <text x="26" y="104" class="desc"><tspan x="26" dy="0">Agency website with smooth-scroll motion design: React</tspan><tspan x="26" dy="19">19, Vite, Tailwind v4, Motion and Lenis.</tspan></text>
+  <rect x="26" y="158" width="57" height="24" rx="12" fill="#05d9e8" fill-opacity="0.12" stroke="#05d9e8" stroke-opacity="0.55"/><text x="54" y="174" text-anchor="middle" class="tag">React</text><rect x="91.0" y="158" width="79" height="24" rx="12" fill="#05d9e8" fill-opacity="0.12" stroke="#05d9e8" stroke-opacity="0.55"/><text x="131" y="174" text-anchor="middle" class="tag">Tailwind</text><rect x="178.2" y="158" width="64" height="24" rx="12" fill="#05d9e8" fill-opacity="0.12" stroke="#05d9e8" stroke-opacity="0.55"/><text x="210" y="174" text-anchor="middle" class="tag">Motion</text>
+</g>
+</svg>

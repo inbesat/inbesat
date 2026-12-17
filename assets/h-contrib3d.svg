@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="64" viewBox="0 0 1200 64">
+<defs>
+  <linearGradient id="l" x1="0" x2="1"><stop offset="0" stop-color="#05d9e8"/><stop offset="1" stop-color="#05d9e8" stop-opacity="0"/></linearGradient>
+  <filter id="glow" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<style>
+  .t { font: 800 26px Consolas, 'SF Mono', Menlo, 'DejaVu Sans Mono', monospace; fill: #fff; letter-spacing: 4px; }
+  .p { font: 800 26px Consolas, 'SF Mono', Menlo, 'DejaVu Sans Mono', monospace; fill: #05d9e8; }
+  .flick { animation: fl 4s infinite steps(1); }
+  @keyframes fl { 0%,100%{opacity:1} 41%{opacity:.3} 42%{opacity:1} 44%{opacity:.5} 45%{opacity:1} }
+</style>
+<g filter="url(#glow)" class="flick">
+  <text x="4" y="40" class="p">&gt;_</text>
+  <text x="54" y="40" class="t">CONTRIBUTIONS // 3D</text>
+</g>
+<rect x="421" y="31" width="1200" height="2" fill="url(#l)"/>
+<circle cy="32" r="4" fill="#05d9e8" filter="url(#glow)">
+  <animate attributeName="cx" values="421;1180" dur="3s" repeatCount="indefinite"/>
+  <animate attributeName="opacity" values="1;1;0" keyTimes="0;0.7;1" dur="3s" repeatCount="indefinite"/>
+</circle>
+</svg>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="120" viewBox="0 0 1200 120">
+<defs>
+  <linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#ff2a6d"/><stop offset="0.5" stop-color="#7b2ff7"/><stop offset="1" stop-color="#05d9e8"/></linearGradient>
+  <filter id="glow" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<style>
+  .t { font: 700 22px Consolas, 'SF Mono', Menlo, 'DejaVu Sans Mono', monospace; fill: #d1f7ff; letter-spacing: 3px; }
+  .wave { animation: wv 6s ease-in-out infinite; }
+  @keyframes wv { 50% { transform: translateX(-60px); } }
+</style>
+<path class="wave" d="M-100 70 Q 50 40 200 70 T 500 70 T 800 70 T 1100 70 T 1400 70" fill="none" stroke="url(#g)" stroke-width="2.5" filter="url(#glow)"/>
+<path class="wave" style="animation-delay:-3s" d="M-100 80 Q 50 110 200 80 T 500 80 T 800 80 T 1100 80 T 1400 80" fill="none" stroke="url(#g)" stroke-width="1.5" opacity="0.5"/>
+<text x="600" y="34" text-anchor="middle" class="t" filter="url(#glow)">[ EOF ] thanks for scrolling — go build something</text>
+</svg>
