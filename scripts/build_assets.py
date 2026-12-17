@@ -177,15 +177,15 @@ COMPACT = [
     ("RepoSplice", "RepoSplice-", "typescript", "TypeScript",
      "Pulls pieces out of several repositories and stitches them into one working project."),
     ("ULTRON", "ULTRON", "python", "Python",
-     "A personal AI system with an event bus, a planning loop, long-term memory and computer control."),
+     "A personal AI system: event bus, planning loop, long-term memory and computer control."),
     ("SafeSphere", "Disaster-management-", "typescript", "TypeScript",
-     "Flood response for Patna, built at the Bharat Shakti Hackathon: forecasts, PostGIS maps, FM/SMS alerts."),
+     "Flood response for Patna, built at the Bharat Shakti Hackathon: forecasts, PostGIS maps and FM/SMS alerts."),
     ("Resume Scanner", "RESUME-SCANNER", "nextjs_icon_dark", "Next.js",
-     "Scores a resume against a job description, checks ATS readiness and rewrites weak bullet points."),
+     "Scores a resume against a job description, checks ATS readiness, rewrites weak bullets."),
     ("ArbitrageIQ", "ArbitrageIQ", "fastapi", "FastAPI",
      "Shows a reseller which SKUs actually make money once fees, GST and refunds are counted."),
     ("Waddlebyte", "website-buisness", "react", "React",
-     "Marketing site for a small web studio, with the whole design and copy driven by one config file."),
+     "Site for a small web studio. All of its design and copy live in one config file."),
 ]
 
 STACK = [
@@ -217,7 +217,7 @@ def svg_open(w: int, h: int) -> str:
 def hero(t: Theme) -> str:
     w, h = 1200, 470
     line_y = 410
-    x0, x1 = 6, 1110
+    x0, x1 = 6, 1090
     step = (x1 - x0) / len(TIMELINE)
     draw = 1.8
     nodes = []
@@ -261,7 +261,7 @@ def hero(t: Theme) -> str:
 <g class="node" style="animation-delay:{head_delay:.2f}s">
   <circle cx="{head_x}" cy="{line_y}" r="9" fill="none" stroke="{t.accent}" stroke-width="2.5" />
   <circle cx="{head_x}" cy="{line_y}" r="4" fill="{t.accent}" />
-  <text x="{head_x}" y="{line_y + 38}" class="mono" font-size="16" text-anchor="middle" style="fill:{t.accent_text}">next</text>
+  <text x="{head_x}" y="{line_y - 22}" class="mono" font-size="16" text-anchor="middle" style="fill:{t.accent_text}">next</text>
 </g>
 </svg>
 """)
@@ -285,7 +285,7 @@ def header(t: Theme, title: str, note: str) -> str:
 
 def featured(t: Theme, idx: int, p: dict) -> str:
     w, h = 1200, 340
-    desc = wrap(p["desc"], 52)
+    desc = wrap(p["desc"], 56)
     desc_svg = "".join(
         f'<text x="48" y="{196 + i * 34}" class="sans" font-size="23">{escape(line)}</text>'
         for i, line in enumerate(desc)
