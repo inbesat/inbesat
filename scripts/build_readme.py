@@ -8,6 +8,12 @@ def pic(name, alt, width="100%", attrs=""):
 def ext(dark, light, alt, attrs=""):
     return (f'<picture><source media="(prefers-color-scheme: dark)" srcset="{dark}"/>'
             f'<img src="{light}" alt="{alt}"{attrs}/></picture>')
+BODY="Press+the+green+Submit+new+issue+button.+Your+move+is+already+in+the+title%2C+so+do+not+change+it."
+def button(n):
+    return (f'<a href="{R}inbesat/issues/new?title=drop%7C{n}&body={BODY}">'
+            f'<picture><source media="(prefers-color-scheme: dark)" srcset="assets/game/dark/btn-{n}.svg"/>'
+            f'<img src="assets/game/light/btn-{n}.svg" width="7%" alt="Drop a disc in column {n}"/></picture></a>')
+buttons="".join(button(n) for n in range(1,8))
 feat="\n\n".join(f'<a href="{R}{p["repo"]}">{pic(f"featured-{i}", p["name"]+": "+p["desc"])}</a>' for i,p in enumerate(b.FEATURED,1))
 cards=[f'<a href="{R}{c[1]}">{pic(f"card-{i}", c[0]+": "+c[4], "49%")}</a>' for i,c in enumerate(b.COMPACT,1)]
 rows="\n".join(" ".join(cards[i:i+2]) for i in range(0,len(cards),2))
@@ -31,6 +37,14 @@ readme=f'''<a href="{R}">{pic("hero", "Inbesat. I build AI agents and the tools 
 {pic("h-stack", "Toolbox")}
 
 {pic("stack", "TypeScript, Python, React, Next.js, Vite, Tailwind, FastAPI, Bun, PostgreSQL, SQLite")}
+
+{pic("h-play", "Play")}
+
+<p align="center"><sub>Press a number to drop a disc. GitHub opens a pre-filled issue: press Submit new issue, and an Action plays your move and the bot's reply, usually within a minute. You need a GitHub account.</sub></p>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/game/dark/board.svg"/><img src="assets/game/light/board.svg" width="100%" alt="Connect Four board, updated after every move"/></picture>
+
+<p align="center">{buttons}</p>
 
 {pic("h-activity", "Activity")}
 

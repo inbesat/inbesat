@@ -427,6 +427,7 @@ def footer(t: Theme) -> str:
 HEADERS = {
     "h-work": ("Selected work", f"{len(FEATURED) + len(COMPACT)} repositories"),
     "h-stack": ("Toolbox", "what the repos are built with"),
+    "h-play": ("Play", "you vs the bot, live"),
     "h-activity": ("Activity", "live from the GitHub API"),
 }
 
