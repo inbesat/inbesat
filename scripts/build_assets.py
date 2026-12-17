@@ -99,6 +99,8 @@ MOTION = """
 @keyframes run { from { stroke-dashoffset: 90; } 60%, 100% { stroke-dashoffset: -1310; } }
 .edge { stroke-dasharray: 140 860; animation: edge 9s linear infinite; animation-delay: var(--d, 0s); }
 @keyframes edge { to { stroke-dashoffset: -1000; } }
+.drift { animation: drift 16s ease-in-out infinite alternate; animation-delay: var(--d, 0s); }
+@keyframes drift { to { transform: translate(46px, -18px); } }
 .ring { transform-box: fill-box; transform-origin: center; animation: ring 2.8s ease-out infinite; }
 @keyframes ring { from { opacity: .7; transform: scale(1); } to { opacity: 0; transform: scale(2.6); } }
 """
@@ -314,9 +316,37 @@ def featured(t: Theme, idx: int, p: dict) -> str:
             f'<text x="1150" y="{y}" class="sans-b" font-size="21" text-anchor="end">{escape(v)}</text>'
             f'<line x1="784" y1="{y + 17}" x2="1150" y2="{y + 17}" stroke="{t.border}" stroke-width="1.2" /></g>'
         )
+    # Glass accent (antislop R-10 cap: two elements, these two cards only).
+    # Purpose: the two flagship projects are the page focal point; a pane of
+    # frosted glass over a blurred accent light lifts them above the flat cards.
+    dark = t.name == "dark"
+    fill_op = 0.06 if dark else 0.55
+    blob_op = 0.34 if dark else 0.22
+    slate = "#6f8fb8" if dark else "#8aa4c8"
+    hi, lo = ("#ffffff", "#ffffff") if dark else ("#cfcbc2", t.border)
+    hi_op, lo_op = (0.42, 0.04) if dark else (1, 1)
+    ox = 0 if idx == 1 else 220
+    glass = f"""
+<defs>
+  <filter id="blur{idx}" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="46"/></filter>
+  <linearGradient id="rim{idx}" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="{hi}" stop-opacity="{hi_op}"/><stop offset="1" stop-color="{lo}" stop-opacity="{lo_op}"/>
+  </linearGradient>
+  <linearGradient id="spec{idx}" x1="0" x2="1">
+    <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.5" stop-color="#fff" stop-opacity="{0.55 if dark else 0.95}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+  </linearGradient>
+  <clipPath id="clip{idx}"><rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="18"/></clipPath>
+</defs>
+<g clip-path="url(#clip{idx})">
+  <circle class="drift" style="--d:-{idx * 4}s" cx="{560 + ox}" cy="330" r="140" fill="{t.accent}" fill-opacity="{blob_op}" filter="url(#blur{idx})"/>
+  <circle class="drift" style="--d:-{idx * 7}s" cx="{1160 - ox}" cy="20" r="120" fill="{slate}" fill-opacity="{blob_op}" filter="url(#blur{idx})"/>
+</g>
+<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="18" fill="#fff" fill-opacity="{fill_op}" />
+<rect x="1.5" y="1.5" width="{w - 3}" height="{h - 3}" rx="17.5" fill="none" stroke="url(#rim{idx})" stroke-width="1.6" />
+<line x1="70" y1="2.2" x2="{w - 70}" y2="2.2" stroke="url(#spec{idx})" stroke-width="1.4" />"""
     return finish(f"""{svg_open(w, h)}
 {style(t)}
-<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="18" fill="{t.surface}" stroke="{t.border}" stroke-width="1.5" />
+{glass}
 <rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="18" fill="none" stroke="{t.accent}" stroke-width="2" stroke-linecap="round" pathLength="1000" class="edge" style="--d:-{idx * 3}s" />
 <g class="reveal"><text x="48" y="64" class="mono" font-size="18">0{idx}  /  inbesat/{escape(p['repo'])}</text>
 <text x="44" y="146" class="serif" font-size="80" letter-spacing="-1">{escape(p['name'])}</text>

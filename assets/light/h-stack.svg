@@ -14,6 +14,8 @@
 @keyframes run { from { stroke-dashoffset: 90; } 60%, 100% { stroke-dashoffset: -1310; } }
 .edge { stroke-dasharray: 140 860; animation: edge 9s linear infinite; animation-delay: var(--d, 0s); }
 @keyframes edge { to { stroke-dashoffset: -1000; } }
+.drift { animation: drift 16s ease-in-out infinite alternate; animation-delay: var(--d, 0s); }
+@keyframes drift { to { transform: translate(46px, -18px); } }
 .ring { transform-box: fill-box; transform-origin: center; animation: ring 2.8s ease-out infinite; }
 @keyframes ring { from { opacity: .7; transform: scale(1); } to { opacity: 0; transform: scale(2.6); } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
