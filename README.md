@@ -102,10 +102,6 @@ Agency website built with React 19, Vite, Tailwind v4, Motion and Lenis smooth s
   <img src="https://streak-stats.demolab.com?user=inbesat&theme=tokyonight&hide_border=true" />
 </p>
 
-<p align="center">
-  <img src="https://github-readme-activity-graph.vercel.app/graph?username=inbesat&theme=tokyo-night&hide_border=true&area=true" width="100%" />
-</p>
-
 ### 🐍 Contribution snake
 
 <p align="center">
