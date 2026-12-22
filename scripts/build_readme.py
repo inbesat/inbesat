@@ -1,4 +1,5 @@
 import importlib.util, sys
+sys.path.insert(0,"scripts")
 """Rebuild README.md from the project lists in build_assets.py.  Run: python scripts/build_readme.py"""
 spec=importlib.util.spec_from_file_location("b","scripts/build_assets.py");b=importlib.util.module_from_spec(spec);sys.modules["b"]=b;spec.loader.exec_module(b)
 R="https://github.com/inbesat/"
@@ -8,14 +9,11 @@ def pic(name, alt, width="100%", attrs=""):
 def ext(dark, light, alt, attrs=""):
     return (f'<picture><source media="(prefers-color-scheme: dark)" srcset="{dark}"/>'
             f'<img src="{light}" alt="{alt}"{attrs}/></picture>')
-BODY="Press+the+green+Submit+new+issue+button.+Your+move+is+already+in+the+title%2C+so+do+not+change+it."
-def button(n):
-    return (f'<a href="{R}inbesat/issues/new?title=drop%7C{n}&body={BODY}">'
-            f'<picture><source media="(prefers-color-scheme: dark)" srcset="assets/game/dark/btn-{n}.svg"/>'
-            f'<img src="assets/game/light/btn-{n}.svg" width="7%" alt="Drop a disc in column {n}"/></picture></a>')
-buttons="".join(button(n) for n in range(1,8))
 feat="\n\n".join(f'<a href="{R}{p["repo"]}">{pic(f"featured-{i}", p["name"]+": "+p["desc"])}</a>' for i,p in enumerate(b.FEATURED,1))
-cards=[f'<a href="{R}{c[1]}">{pic(f"card-{i}", c[0]+": "+c[4], "49%")}</a>' for i,c in enumerate(b.COMPACT,1)]
+def card(i, c):
+    img = pic(f"card-{i}", c[0]+": "+c[4], "49%")
+    return f'<a href="{R}{c[1]}">{img}</a>' if c[1] else img   # no repo name = private, so no link
+cards=[card(i,c) for i,c in enumerate(b.COMPACT,1)]
 rows="\n".join(" ".join(cards[i:i+2]) for i in range(0,len(cards),2))
 sd="bg_color=00000000&title_color=eceae4&text_color=b0aea6&icon_color=ff6a33&border_color=30363d&ring_color=ff6a33"
 sl="bg_color=00000000&title_color=1d1c1a&text_color=4f4d48&icon_color=e8541c&border_color=d6d3cb&ring_color=e8541c"
@@ -24,7 +22,17 @@ tl="https://github-readme-stats.vercel.app/api/top-langs/?username=inbesat&layou
 kd="background=00000000&border=30363d&ring=ff6a33&fire=ff6a33&currStreakNum=eceae4&sideNums=eceae4&currStreakLabel=ff7d4d&sideLabels=b0aea6&dates=8f8d86&stroke=30363d"
 kl="background=00000000&border=d6d3cb&ring=e8541c&fire=e8541c&currStreakNum=1d1c1a&sideNums=1d1c1a&currStreakLabel=b93c0c&sideLabels=4f4d48&dates=66645e&stroke=d6d3cb"
 sk="https://streak-stats.demolab.com?user=inbesat&"
-readme=f'''<a href="{R}">{pic("hero", "Inbesat. I build AI agents and the tools around them. Assistants that run on your own machine, a CLI coding agent written from scratch, and full-stack apps.")}</a>
+def banner(alt):
+    still="(prefers-reduced-motion: reduce)"; dark="(prefers-color-scheme: dark)"
+    return (f'<picture><source media="{still} and {dark}" srcset="assets/dark/banner-still.webp"/>'
+            f'<source media="{still}" srcset="assets/light/banner-still.webp"/>'
+            f'<source media="{dark}" srcset="assets/dark/banner.webp"/>'
+            f'<img src="assets/light/banner.webp" width="100%" alt="{alt}"/></picture>')
+readme=f'''<a href="{R}">{banner("Inbesat. Spider-Man swings through a city on a silk line.")}</a>
+
+{pic("hero", "Inbesat. I build AI agents and the tools around them. A spider walks a web that holds my eight projects. Assistants that run on your own machine, a CLI coding agent written from scratch, and full-stack apps.")}
+
+{pic("spidey", "Spider-sense: With great power comes great responsibility. Spider-Man hangs upside down from a silk thread on a red and blue web panel, next to a small spider lowering itself on its own silk.")}
 
 {pic("h-work", "Selected work")}
 
@@ -38,14 +46,6 @@ readme=f'''<a href="{R}">{pic("hero", "Inbesat. I build AI agents and the tools 
 
 {pic("stack", "TypeScript, Python, React, Next.js, Vite, Tailwind, FastAPI, Bun, PostgreSQL, SQLite")}
 
-{pic("h-play", "Play")}
-
-<p align="center"><sub>Press a number to drop a disc. GitHub opens a pre-filled issue: press Submit new issue, and an Action plays your move and the bot's reply, usually within a minute. You need a GitHub account.</sub></p>
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/game/dark/board.svg"/><img src="assets/game/light/board.svg" width="100%" alt="Connect Four board, updated after every move"/></picture>
-
-<p align="center">{buttons}</p>
-
 {pic("h-activity", "Activity")}
 
 <p align="center">
@@ -58,7 +58,7 @@ readme=f'''<a href="{R}">{pic("hero", "Inbesat. I build AI agents and the tools 
 
 {ext("profile-3d-contrib/profile-ink-dark.svg", "profile-3d-contrib/profile-ink-light.svg", "3D contribution calendar", ' width="100%"')}
 
-{pic("footer", "That's the log so far.")}
+{pic("footer", "Thanks for swinging by. Spider-Man swings over a skyline of my weekly contributions.")}
 '''
 open("README.md","w",encoding="utf-8",newline="\n").write(readme)
 print("readme ok")

@@ -18,19 +18,25 @@ Design decisions (one line each):
   the images down.
 - IBM Plex Mono only for small factual metadata (repo paths, dates), never as
   decoration.
-- One accent (vermilion) marks the "next" commit and the italic phrase in
-  the headline. Everything else is ink and greys.
-- Motif: a git commit line. It runs under the hero with the real repo
-  creation dates and returns in every section header.
-- Motion: the commit line draws once and the nodes land in order (under
-  2.5s, then still). prefers-reduced-motion turns it off.
+- One accent (vermilion) marks what is live: the spider, the knots in the web,
+  the italic phrase.
+- Motif: an orb web. In the hero it holds the eight real repos, tied to the
+  headline; every section hangs off the same silk. The spider, the web-slinger
+  in the banner and the Spidey strip (scripts/scene, scripts/spider.py) are
+  original drawings; the web-slinger wears the classic red and blue suit.
+- Motion: the web-slinger swings through the banner, one walking spider works
+  the hero web, Spidey hangs upside down in his strip and swings over the
+  footer skyline. prefers-reduced-motion swaps in still versions.
 """
 
 from __future__ import annotations
 
 import base64
 import io
+import json
+import math
 import re
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from textwrap import wrap
@@ -38,6 +44,8 @@ from xml.sax.saxutils import escape
 
 from fontTools import subset
 from fontTools.ttLib import TTFont
+
+import spider as sp
 
 ROOT = Path(__file__).resolve().parent.parent
 FONTS = ROOT / "scripts" / "fonts"
@@ -56,12 +64,18 @@ class Theme:
     border: str
     accent: str
     accent_text: str
+    blue: str
+    page: str
+    silk: str
+    wall: str
 
 
 DARK = Theme("dark", ink="#eceae4", muted="#b0aea6", faint="#8f8d86", line="#30363d",
-             surface="#151b23", border="#2b313a", accent="#ff6a33", accent_text="#ff7d4d")
+             surface="#151b23", border="#2b313a", accent="#ff6a33", accent_text="#ff7d4d",
+             blue="#6f8fb8", page="#0d1117", silk="#4d5663", wall="#1f2733")
 LIGHT = Theme("light", ink="#1d1c1a", muted="#4f4d48", faint="#66645e", line="#d6d3cb",
-              surface="#fbfaf7", border="#e2dfd7", accent="#e8541c", accent_text="#b93c0c")
+              surface="#fbfaf7", border="#e2dfd7", accent="#e8541c", accent_text="#b93c0c",
+              blue="#8aa4c8", page="#ffffff", silk="#b3b1ab", wall="#dcdad3")
 
 SERIF = "'Instrument Serif'"
 SERIF_I = "'Instrument Serif Italic'"
@@ -82,21 +96,24 @@ FONT_FILES = {
 
 # class name -> font family it uses
 CLASS_FONTS = {
-    'class="serif"': "Instrument Serif",
+    "serif": "Instrument Serif",
     "serif-i": "Instrument Serif Italic",
-    'class="sans"': "Figtree",
+    "sans": "Figtree",
     "sans-b": "Figtree SemiBold",
-    'class="mono"': "IBM Plex Mono",
+    "mono": "IBM Plex Mono",
+    "tag": "IBM Plex Mono",
 }
 
-# Shared motion. Purpose: entrances guide the eye top to bottom; the slow
-# "runner" (an accent highlight travelling along a border or rule) is the one
-# ambient loop, so images that load below the fold still show life when seen.
+# Shared motion. Purpose: entrances guide the eye top to bottom; webs spin
+# themselves in, and slow loops keep images alive when they load below the fold.
 MOTION = """
 .reveal { animation: rv .8s cubic-bezier(.2,.7,.2,1) both; animation-delay: var(--d, 0s); }
 @keyframes rv { from { opacity: 0; transform: translateY(12px); } }
-.runner { stroke-dasharray: 90 1310; animation: run 7s cubic-bezier(.45,0,.25,1) infinite; animation-delay: var(--d, 0s); }
-@keyframes run { from { stroke-dashoffset: 90; } 60%, 100% { stroke-dashoffset: -1310; } }
+.spin { stroke-dasharray: 1; animation: spin 2.4s cubic-bezier(.4,0,.2,1) both; animation-delay: var(--d, 0s); }
+@keyframes spin { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.sway { animation: sway 5s ease-in-out infinite alternate; animation-delay: var(--d, 0s); }
+@keyframes sway { from { transform: rotate(-1.8deg); } to { transform: rotate(1.8deg); } }
+.still { display: none; }
 .edge { stroke-dasharray: 140 860; animation: edge 9s linear infinite; animation-delay: var(--d, 0s); }
 @keyframes edge { to { stroke-dashoffset: -1000; } }
 .drift { animation: drift 16s ease-in-out infinite alternate; animation-delay: var(--d, 0s); }
@@ -104,7 +121,7 @@ MOTION = """
 .ring { transform-box: fill-box; transform-origin: center; animation: ring 2.8s ease-out infinite; }
 @keyframes ring { from { opacity: .7; transform: scale(1); } to { opacity: 0; transform: scale(2.6); } }
 """
-REDUCED = MOTION + "@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }"
+REDUCED = MOTION + "@media (prefers-reduced-motion: reduce) { * { animation: none !important; } .live { display: none; } .still { display: inline; } }"
 
 
 def font_css(body: str) -> str:
@@ -112,10 +129,9 @@ def font_css(body: str) -> str:
     text = re.sub(r"<[^>]+>", " ", body)
     text = text.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&apos;", "'")
     chars = "".join(sorted(set(text))) + " .,"
+    used = {c for group in re.findall(r'class="([^"]+)"', body) for c in group.split()}
     rules = []
-    for marker, family in CLASS_FONTS.items():
-        if marker not in body:
-            continue
+    for family in dict.fromkeys(f for c, f in CLASS_FONTS.items() if c in used):
         font = TTFont(FONTS / FONT_FILES[family])
         opts = subset.Options()
         opts.flavor = "woff2"
@@ -159,16 +175,17 @@ def logo(key: str, theme: Theme, x: float, y: float, size: float) -> str:
 
 # ---------------------------------------------------------------- data
 
-# Real creation dates from the GitHub API, oldest first.
-TIMELINE = [
-    ("jarvis", "Jul 17"),
-    ("safesphere", "Aug 08"),
-    ("resume-scanner", "Aug 28"),
-    ("reposplice", "Aug 29"),
-    ("forge", "Aug 30"),
-    ("ultron", "Aug 30"),
-    ("waddlebyte", "Oct 25"),
-    ("arbitrageiq", "Oct 26"),
+# Real creation dates from the GitHub API, oldest first, clockwise around the
+# web: (label, date, distance from hub, angle in degrees, label side).
+WEB_REPOS = [
+    ("jarvis", "Jul 17", 176, -112, "end"),
+    ("safesphere", "Aug 08", 196, -58, "start"),
+    ("resume-scanner", "Aug 28", 128, -14, "start"),
+    ("reposplice", "Aug 29", 212, 24, "start"),
+    ("forge", "Aug 30", 130, 66, "start"),
+    ("ultron", "Aug 30", 214, 104, "start"),
+    ("waddlebyte", "Oct 25", 142, 152, "end"),
+    ("arbitrageiq", "Oct 26", 190, 196, "end"),
 ]
 
 FEATURED = [
@@ -199,7 +216,7 @@ COMPACT = [
      "Scores a resume against a job description, checks ATS readiness, rewrites weak bullets."),
     ("ArbitrageIQ", "ArbitrageIQ", "fastapi", "FastAPI",
      "Shows a reseller which SKUs actually make money once fees, GST and refunds are counted."),
-    ("Waddlebyte", "website-buisness", "react", "React",
+    ("Waddlebyte", "", "react", "React",
      "Site for a small web studio. All of its design and copy live in one config file."),
 ]
 
@@ -229,71 +246,137 @@ def svg_open(w: int, h: int) -> str:
 
 # ---------------------------------------------------------------- hero
 
+def spider_body(t: Theme) -> str:
+    """Original spider seen from above, facing +x, origin between the legs."""
+    return (f'<g fill="{t.accent}" stroke="{t.page}" stroke-width="1.5">'
+            '<path d="M-7 0C-9 -13 -24 -15 -35 -8Q-42 0 -35 8C-24 15 -9 13 -7 0Z"/>'
+            '<path d="M-9 0C-8 -9 2 -11 9 -8Q17 -4 17 0Q17 4 9 8C2 11 -8 9 -9 0Z"/></g>'
+            f'<path d="M-13 0L-20 -5L-24 -1.6L-33 0L-24 1.6L-20 5Z" fill="{t.blue}"/>'
+            f'<g fill="none" stroke="{t.page}" stroke-width="1" stroke-opacity=".7">'
+            '<path d="M-7 0H16M-4 0Q3 -3 8 -8M-4 0Q3 3 8 8M3 -3Q5 0 3 3M9 -5Q12 0 9 5"/></g>'
+            f'<path d="M15 -4Q21 -6 24 -2M15 4Q21 6 24 2" fill="none" stroke="{t.accent}" '
+            'stroke-width="3" stroke-linecap="round"/>')
+
+
+def legs_svg(t: Theme, legs: list, animate: list[str] | None, uid: str) -> str:
+    """Each leg is one path drawn twice: full length thin, then the femur thick.
+
+    Bone lengths never change, so a fixed dash covers exactly the femur.
+    """
+    defs, uses = "", ""
+    for i, (hip, knee, foot) in enumerate(legs):
+        d = "M{:.1f} {:.1f}L{:.1f} {:.1f}L{:.1f} {:.1f}".format(*hip, *knee, *foot)
+        defs += f'<path id="{uid}{i}" d="{d}">{animate[i] if animate else ""}</path>'
+        uses += (f'<use href="#{uid}{i}" stroke="{t.page}" stroke-width="7" stroke-opacity=".75"/>'
+                 f'<use href="#{uid}{i}" stroke="{t.ink}" stroke-width="2.8"/>'
+                 f'<use href="#{uid}{i}" stroke="{t.ink}" stroke-width="5" stroke-dasharray="{sp.FEMUR:.0f} 300"/>')
+    return (f'<defs>{defs}</defs><g fill="none" stroke-linecap="round" stroke-linejoin="round">{uses}</g>')
+
+
+HERO_W, HERO_H = 1200, 640
+HUB = (868, 322)
+HERO_WEB = sp.OrbWeb(*HUB, [(690, -10), (1210, 30), (1210, 600), (1010, 650), (640, 610), (548, 330), (584, 70)])
+HERO_STOPS = [(HUB[0] + r * math.cos(math.radians(a)), HUB[1] + r * math.sin(math.radians(a)))
+              for _, _, r, a, _ in WEB_REPOS]
+WALK = sp.simulate(HERO_WEB, HERO_STOPS)
+
+
+def smil(attr: str, values: list[str], dur: float, extra: str = "") -> str:
+    return (f'<animate attributeName="{attr}" dur="{dur:.1f}s" repeatCount="indefinite" '
+            f'values="{";".join(values)}"{extra}/>')
+
+
+def walking_spider(t: Theme) -> str:
+    fr, dur = WALK.frames, WALK.duration
+    legs = [smil("d", ["M{:.1f} {:.1f}L{:.1f} {:.1f}L{:.1f} {:.1f}".format(*(c for p in f.legs[i] for c in p))
+                       for f in fr], dur) for i in range(8)]
+    pos = ";".join(f"{f.body[0]:.1f} {f.body[1]:.1f}" for f in fr)
+    rot = ";".join(f"{math.degrees(f.heading):.1f}" for f in fr)
+    timing = f'dur="{dur:.1f}s" repeatCount="indefinite"'
+    f0 = fr[0]
+    still = (f'<g transform="translate({f0.body[0]:.1f} {f0.body[1]:.1f}) '
+             f'rotate({math.degrees(f0.heading):.1f})">{spider_body(t)}</g>')
+    return (f'<g class="live">{legs_svg(t, f0.legs, legs, "leg")}'
+            f'<g><animateTransform attributeName="transform" type="translate" {timing} values="{pos}"/>'
+            f'<g><animateTransform attributeName="transform" type="rotate" {timing} values="{rot}"/>'
+            f'{spider_body(t)}</g></g></g>'
+            f'<g class="still">{legs_svg(t, f0.legs, None, "st")}{still}</g>')
+
+
+def web_nodes(t: Theme) -> tuple[str, str]:
+    """Repo knots and their labels; each lights up while the spider is on it."""
+    dots, labels = "", ""
+    dur = WALK.duration
+    for (name, date, _, _, side), (x, y), (t0, t1) in zip(WEB_REPOS, HERO_STOPS, WALK.visits):
+        a, b = max(t0 - .25, 0.01) / dur, (t1 + .5) / dur
+        keys = f'0;{a:.4f};{min(a + .008, b):.4f};{b:.4f};{b + .02:.4f};1'
+        glow = f' keyTimes="{keys}"'
+        lit = lambda off, on: smil("fill", [off, off, on, on, off, off], dur, glow)
+        dx = 54 if side == "start" else -54
+        dots += (f'<circle cx="{x:.1f}" cy="{y:.1f}" r="15" fill="{t.accent}" fill-opacity="0">'
+                 f'{smil("fill-opacity", ["0", "0", ".32", ".32", "0", "0"], dur, glow)}</circle>'
+                 f'<circle cx="{x:.1f}" cy="{y:.1f}" r="6.5" fill="{t.page}" stroke="{t.accent}" stroke-width="3"/>')
+        labels += (f'<text x="{x + dx / 54 * 17:.1f}" y="{y - 24:.1f}" class="tag" font-size="18" text-anchor="{side}">'
+                   f'<tspan fill="{t.ink}">{escape(name)}{lit(t.ink, t.accent_text)}</tspan>'
+                   f'<tspan x="{x + dx / 54 * 17:.1f}" dy="20" font-size="15" fill="{t.muted}">{date}</tspan></text>')
+    return dots, labels
+
+
 def hero(t: Theme) -> str:
-    w, h = 1200, 470
-    line_y = 410
-    x0, x1 = 6, 1090
-    step = (x1 - x0) / len(TIMELINE)
-    draw = 1.8
-    nodes = []
-    for i, (name, date) in enumerate(TIMELINE):
-        cx = x0 + step * i + 8
-        delay = 0.5 + draw * (cx / x1)
-        ly = line_y - 22 if i % 2 == 0 else line_y + 38
-        nodes.append(
-            f'<g class="node" style="animation-delay:{delay:.2f}s">'
-            f'<circle cx="{cx:.1f}" cy="{line_y}" r="5" fill="{t.ink}" />'
-            f'<text x="{cx - 6:.1f}" y="{ly}" class="mono" font-size="16">{escape(name)}'
-            f'<tspan fill-opacity="0.75"> {date}</tspan></text></g>'
-        )
-    head_x = x1 + 50
-    head_delay = 0.5 + draw
+    rings = "".join(f'<path d="{d}" pathLength="1" class="spin" style="--d:{.5 + i * .09:.2f}s"/>'
+                    for i, d in enumerate(HERO_WEB.rings_d()))
+    dots, labels = web_nodes(t)
     extra = f"""
-.rise {{ animation: rise .9s cubic-bezier(.2,.7,.2,1) both; }}
-.rise2 {{ animation: rise .9s .15s cubic-bezier(.2,.7,.2,1) both; }}
-@keyframes rise {{ from {{ opacity: 0; transform: translateY(14px); }} }}
-.draw {{ stroke-dasharray: 1200; animation: draw {draw}s .5s cubic-bezier(.4,0,.2,1) both; }}
-@keyframes draw {{ from {{ stroke-dashoffset: 1200; }} }}
-.node {{ animation: land .45s cubic-bezier(.2,.7,.2,1) both; }}
-@keyframes land {{ from {{ opacity: 0; transform: translateY(4px); }} }}
+.tag {{ font-family: {MONO}, {FALLBACK_MONO}; paint-order: stroke; stroke: {t.page}; stroke-width: 7px; stroke-linejoin: round; }}
 """
-    return finish(f"""{svg_open(w, h)}
+    return finish(f"""{svg_open(HERO_W, HERO_H)}
 {style(t, extra)}
-<text x="2" y="28" class="mono" font-size="17">@inbesat</text>
-<text x="{w - 2}" y="28" class="mono" font-size="17" text-anchor="end">TypeScript, Python</text>
-
-<g class="rise">
-  <text x="0" y="138" class="serif" font-size="104" letter-spacing="-1.5">I build AI agents</text>
-  <text x="0" y="238" class="serif" font-size="104" letter-spacing="-1.5">and the tools <tspan class="serif-i" fill="{t.accent}">around them.</tspan></text>
+<g fill="none" stroke="{t.silk}" stroke-linecap="round">
+  <path d="{HERO_WEB.spokes_d()}" stroke-width="1.3" pathLength="1" class="spin"/>
+  <g stroke-width="1.15">{rings}</g>
 </g>
-<g class="rise2">
-  <text x="3" y="306" class="sans" font-size="24">Assistants that run on your own machine, a CLI coding agent written from scratch,</text>
-  <text x="3" y="340" class="sans" font-size="24">and full-stack apps, from hackathon builds to agency sites.</text>
+{dots}
+{walking_spider(t)}
+<g class="reveal" style="--d:.3s">{labels}</g>
+<g class="reveal">
+  <text x="0" y="130" class="serif" font-size="100" letter-spacing="-1.5">I build</text>
+  <text x="0" y="226" class="serif" font-size="100" letter-spacing="-1.5">AI agents</text>
+  <text x="0" y="322" class="serif" font-size="100" letter-spacing="-1.5">and the tools</text>
+  <text x="0" y="418" class="serif-i" fill="{t.accent}" font-size="100" letter-spacing="-1.5">around them.</text>
 </g>
-
-<line x1="{x0}" y1="{line_y}" x2="{head_x}" y2="{line_y}" stroke="{t.line}" stroke-width="2" class="draw" />
-{''.join(nodes)}
-<g class="node" style="animation-delay:{head_delay:.2f}s">
-  <circle cx="{head_x}" cy="{line_y}" r="9" fill="none" stroke="{t.accent}" stroke-width="2.5" class="ring" />
-  <circle cx="{head_x}" cy="{line_y}" r="9" fill="none" stroke="{t.accent}" stroke-width="2.5" />
-  <circle cx="{head_x}" cy="{line_y}" r="4" fill="{t.accent}" />
-  <text x="{head_x}" y="{line_y - 22}" class="mono" font-size="16" text-anchor="middle" style="fill:{t.accent_text}">next</text>
+<g class="reveal" style="--d:.15s">
+  <text x="3" y="484" class="sans" font-size="24">Assistants that run on your own machine,</text>
+  <text x="3" y="517" class="sans" font-size="24">a CLI coding agent written from scratch, and</text>
+  <text x="3" y="550" class="sans" font-size="24">full-stack apps, from hackathons to agency sites.</text>
 </g>
+<text x="3" y="612" class="mono" font-size="18">@inbesat</text>
 </svg>
 """)
 
 
 # ---------------------------------------------------------------- headers
 
+def twang(w: int, y: int, sag: int, dur: float) -> str:
+    """A silk thread that gets plucked now and then and settles again."""
+    amps = [0, 0, 11, -8, 5, -3, 1.5, 0, 0]
+    keys = "0;.55;.575;.6;.625;.65;.675;.7;1"
+    vals = [f"M0 {y}Q{w / 2} {y + sag + a} {w} {y}" for a in amps]
+    return f'<path d="{vals[0]}">{smil("d", vals, dur, f""" keyTimes="{keys}" """)}</path>'
+
+
 def header(t: Theme, title: str, note: str) -> str:
-    w, h = 1200, 112
+    w, h = 1200, 124
+    # The thread is tied off in a small web at the right edge.
     return finish(f"""{svg_open(w, h)}
 {style(t)}
-<text x="0" y="62" class="serif reveal" font-size="58" letter-spacing="-0.5">{escape(title)}</text>
-<text x="{w - 2}" y="62" class="mono reveal" style="--d:.2s" font-size="18" text-anchor="end">{escape(note)}</text>
-<line x1="0" y1="92" x2="{w}" y2="92" stroke="{t.line}" stroke-width="1.5" />
-<line x1="0" y1="92" x2="{w}" y2="92" stroke="{t.accent}" stroke-width="2" stroke-linecap="round" pathLength="1400" class="runner" />
-<circle cx="6" cy="92" r="5" fill="{t.accent}" />
+<text x="0" y="64" class="serif reveal" font-size="58" letter-spacing="-0.5">{escape(title)}</text>
+<text x="{w - 150}" y="62" class="mono reveal" style="--d:.2s" font-size="19" text-anchor="end">{escape(note)}</text>
+<g fill="none" stroke="{t.silk}" stroke-width="1.5">
+  <path d="{sp.corner_web(w, 0, 118, 88, 182, 6, 5, len(title))}" pathLength="1" class="spin"/>
+  {twang(w, 94, 14, 6 + len(title) % 4)}
+</g>
+<circle r="5" fill="{t.accent}" class="live"><animateMotion dur="14s" repeatCount="indefinite" keyPoints="0;1;0" keyTimes="0;.5;1" calcMode="spline" keySplines=".4 0 .6 1;.4 0 .6 1" path="M0 94Q{w / 2} 108 {w} 94"/></circle>
+<circle cx="6" cy="94" r="5" fill="{t.accent}" class="still" />
 </svg>
 """)
 
@@ -322,7 +405,6 @@ def featured(t: Theme, idx: int, p: dict) -> str:
     dark = t.name == "dark"
     fill_op = 0.06 if dark else 0.55
     blob_op = 0.34 if dark else 0.22
-    slate = "#6f8fb8" if dark else "#8aa4c8"
     hi, lo = ("#ffffff", "#ffffff") if dark else ("#cfcbc2", t.border)
     hi_op, lo_op = (0.42, 0.04) if dark else (1, 1)
     ox = 0 if idx == 1 else 220
@@ -339,7 +421,8 @@ def featured(t: Theme, idx: int, p: dict) -> str:
 </defs>
 <g clip-path="url(#clip{idx})">
   <circle class="drift" style="--d:-{idx * 4}s" cx="{560 + ox}" cy="330" r="140" fill="{t.accent}" fill-opacity="{blob_op}" filter="url(#blur{idx})"/>
-  <circle class="drift" style="--d:-{idx * 7}s" cx="{1160 - ox}" cy="20" r="120" fill="{slate}" fill-opacity="{blob_op}" filter="url(#blur{idx})"/>
+  <circle class="drift" style="--d:-{idx * 7}s" cx="{1160 - ox}" cy="20" r="120" fill="{t.blue}" fill-opacity="{blob_op}" filter="url(#blur{idx})"/>
+  <path d="{sp.corner_web(w, 0, 560, 88, 182, 8, 8, idx + 4)}" fill="none" stroke="{t.silk}" stroke-opacity="{0.6 if dark else 0.55}" stroke-width="1.3" pathLength="1" class="spin"/>
 </g>
 <rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="18" fill="#fff" fill-opacity="{fill_op}" />
 <rect x="1.5" y="1.5" width="{w - 3}" height="{h - 3}" rx="17.5" fill="none" stroke="url(#rim{idx})" stroke-width="1.6" />
@@ -371,13 +454,14 @@ def compact(t: Theme, idx: int, name: str, repo: str, logo_key: str, lang: str, 
 {style(t)}
 <rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="16" fill="{t.surface}" stroke="{t.border}" stroke-width="1.5" />
 <rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="16" fill="none" stroke="{t.accent}" stroke-width="2" stroke-linecap="round" pathLength="1000" class="edge" style="--d:-{idx * 1.5}s" />
+<path d="{sp.corner_web(w - 1, 1, 104 + idx % 3 * 14, 92, 178, 5, 5, idx + 20)}" fill="none" stroke="{t.silk}" stroke-width="1.3" pathLength="1" class="spin" style="--d:{0.1 * idx:.1f}s"/>
 <g class="reveal" style="--d:{0.1 * idx:.1f}s">
 <text x="34" y="74" class="serif" font-size="50" letter-spacing="-0.5">{escape(name)}</text>
 {desc_svg}
 <line x1="36" y1="204" x2="{w - 36}" y2="204" stroke="{t.border}" stroke-width="1.2" />
 {logo(logo_key, t, 36, 222, 24)}
 <text x="70" y="240" class="mono" font-size="16">{escape(lang)}</text>
-<text x="{w - 36}" y="240" class="mono" font-size="16" text-anchor="end">inbesat/{escape(repo)}</text>
+<text x="{w - 36}" y="240" class="mono" font-size="16" text-anchor="end">{escape("inbesat/" + repo if repo else "private repo")}</text>
 </g>
 </svg>
 """)
@@ -386,22 +470,27 @@ def compact(t: Theme, idx: int, name: str, repo: str, logo_key: str, lang: str, 
 # ---------------------------------------------------------------- stack
 
 def stack(t: Theme) -> str:
-    w, h = 1200, 200
-    tile = 104
-    gap_group = 44
-    parts = []
-    x = 0
-    n = 0
+    """Each group is a slack thread between two pins; the logos hang from it."""
+    w, h = 1200, 262
+    slot, gap = 108, 60
+    parts, x, n = [], 0, 0
+    drops = [62, 86, 70, 94, 66, 82, 74, 92, 64, 84]
     for label, items in STACK:
-        parts.append(f'<text x="{x + 2}" y="26" class="mono" font-size="17">{escape(label)}</text>')
-        parts.append(f'<line x1="{x}" y1="42" x2="{x + tile * len(items) - 16}" y2="42" stroke="{t.line}" stroke-width="1.2" />')
-        for key, name in items:
-            cx = x + (tile - 16) / 2
-            parts.append(f'<g class="reveal" style="--d:{n * 0.07:.2f}s">' + logo(key, t, cx - 26, 70, 52)
-                         + f'<text x="{cx}" y="166" class="sans" font-size="18" text-anchor="middle">{escape(name)}</text></g>')
+        width = slot * len(items)
+        sag = 10 + 7 * len(items)
+        parts.append(f'<text x="{x + 2}" y="20" class="mono" font-size="18">{escape(label)}</text>'
+                     f'<path d="M{x + 4} 42Q{x + width / 2} {42 + 2 * sag} {x + width - 4} 42" fill="none" stroke="{t.silk}" stroke-width="1.6"/>'
+                     f'<circle cx="{x + 4}" cy="42" r="4" fill="{t.accent}"/><circle cx="{x + width - 4}" cy="42" r="4" fill="{t.accent}"/>')
+        for i, (key, name) in enumerate(items):
+            u = (i + .5) / len(items)
+            cx, top = x + width * u, 42 + 4 * sag * u * (1 - u)
+            y = 42 + drops[n]
+            parts.append(f'<g class="reveal" style="--d:{n * .07:.2f}s"><g class="sway" style="transform-origin:{cx:.1f}px {top:.1f}px;--d:-{n * 1.7:.1f}s;animation-duration:{4 + n % 3 * .9:.1f}s">'
+                         f'<path d="M{cx:.1f} {top:.1f}V{y + 4}" stroke="{t.silk}" stroke-width="1.4"/>'
+                         + logo(key, t, cx - 27, y + 10, 54)
+                         + f'<text x="{cx:.1f}" y="{y + 92}" class="sans" font-size="19" text-anchor="middle">{escape(name)}</text></g></g>')
             n += 1
-            x += tile
-        x += gap_group - 16
+        x += width + gap - 30
     return finish(f"""{svg_open(w, h)}
 {style(t)}
 {''.join(parts)}
@@ -411,33 +500,177 @@ def stack(t: Theme) -> str:
 
 # ---------------------------------------------------------------- footer
 
+WEEKS_FILE = ROOT / "settings" / "weeks.json"
+
+
+def skyline(t: Theme, base: int, w: int) -> str:
+    """One building per week of the last year; height is that week's contributions."""
+    weeks = json.loads(WEEKS_FILE.read_text())[-52:]
+    peak = max(max(weeks), 1)
+    bw = w / len(weeks)
+    walls, windows = "", ""
+    for i, count in enumerate(weeks):
+        height = 12 + 128 * math.sqrt(count / peak)
+        x = i * bw
+        walls += f"M{x:.1f} {base}V{base - height:.1f}H{x + bw - 2:.1f}V{base}Z"
+        for row in range(int((height - 14) // 13)):
+            for col in range(2):
+                if (i * 7 + row * 5 + col * 3) % 4:
+                    windows += f"M{x + 5 + col * 8:.1f} {base - height + 9 + row * 13:.1f}h4v5h-4z"
+    return (f'<path d="{walls}" fill="{t.wall}"/>'
+            f'<path d="{windows}" fill="{t.accent}" fill-opacity="{.8 if t.name == "dark" else .65}"/>')
+
+
+SPIDEY_SWING = ROOT / "scripts" / "scene" / "spidey-swing.webp"
+SPIDEY_HAND = (0.4035, 0.1386)     # where the raised hand sits in that picture
+
+
+def swinging_spidey(t: Theme, w: int) -> str:
+    """Spidey crosses the skyline line by line. The picture turns around his hand."""
+    out = 200                    # start and finish out of sight
+    frames = sp.swing_frames(w + 2 * out, 0, 112, swings=6)
+    seq = frames + [frames[-1]] * 14
+    dur = len(seq) * .08
+    timing = f'dur="{dur:.1f}s" repeatCount="indefinite"'
+    pos = ";".join(f"{f.body[0] - out:.1f} {f.body[1]:.1f}" for f in seq)
+    rot = ";".join(f"{-math.degrees(f.angle) * .8:.1f}" for f in seq)
+    last, line, seen = frames[0].anchor, [], []
+    for f in seq:
+        last = f.anchor or last
+        line.append(f"M{last[0] - out:.1f} 0L{f.body[0] - out:.1f} {f.body[1]:.1f}")
+        seen.append("1" if f.anchor else "0")
+    ph = 176
+    pw = ph * 208 / 360
+    b64 = base64.b64encode(SPIDEY_SWING.read_bytes()).decode()
+    defs = (f'<defs><image id="spidey" x="{-pw * SPIDEY_HAND[0]:.1f}" y="{-ph * SPIDEY_HAND[1]:.1f}" width="{pw:.1f}" height="{ph}" '
+            f'href="data:image/webp;base64,{b64}"/></defs>')
+    discrete = ' calcMode="discrete"'
+    return (f'{defs}<g class="live"><path fill="none" stroke="{t.ink}" stroke-width="1.6" d="{line[0]}">'
+            f'{smil("d", line, dur)}{smil("opacity", seen, dur, discrete)}</path>'
+            f'<g><animateTransform attributeName="transform" type="translate" {timing} values="{pos}"/>'
+            f'<g><animateTransform attributeName="transform" type="rotate" {timing} values="{rot}"/><use href="#spidey"/></g></g></g>'
+            f'<g class="still"><path d="M760 0V100" stroke="{t.ink}" stroke-width="1.6"/><use href="#spidey" x="760" y="100"/></g>')
+
+
 def footer(t: Theme) -> str:
-    w, h = 1200, 120
+    w, h, base = 1200, 370, 300
     return finish(f"""{svg_open(w, h)}
 {style(t)}
-<line x1="0" y1="40" x2="{w - 16}" y2="40" stroke="{t.line}" stroke-width="1.5" />
-<line x1="0" y1="40" x2="{w - 16}" y2="40" stroke="{t.accent}" stroke-width="2" stroke-linecap="round" pathLength="1400" class="runner" />
-<circle cx="{w - 10}" cy="40" r="7" fill="none" stroke="{t.accent}" stroke-width="2.5" />
-<text x="0" y="92" class="serif reveal" font-size="40">That's the log so far.</text>
-<text x="{w - 2}" y="92" class="mono" font-size="15" text-anchor="end">graphics built by scripts/build_assets.py</text>
+{skyline(t, base, w)}
+<line x1="0" y1="{base}" x2="{w}" y2="{base}" stroke="{t.silk}" stroke-width="1.5" />
+{swinging_spidey(t, w)}
+<text x="0" y="354" class="serif" font-size="42">Thanks for swinging by.</text>
+<text x="{w - 2}" y="350" class="mono" font-size="17" text-anchor="end">one building per week, height = contributions</text>
+</svg>
+""")
+
+
+# ---------------------------------------------------------------- spidey
+
+SPIDEY_HANG = ROOT / "scripts" / "scene" / "spidey-hang.webp"
+SPIDEY_FOOT = (0.4236, 0.1163)   # where the silk ties on in that picture
+
+
+def spider(fill: str, halo: str = "", x: float = 0, y: float = 0, size: float = 1) -> str:
+    """A spider seen from above, head up: two body lobes and eight bent legs."""
+    legs = "".join(f"M{sx * a:.1f} {b:.1f}L{sx * c:.1f} {d:.1f}L{sx * e:.1f} {f:.1f}"
+                   for sx in (-1, 1)
+                   for a, b, c, d, e, f in [(7, -12, 21, -26, 23, -41), (9, -8, 29, -15, 41, -22),
+                                            (9, -2, 29, 5, 41, 12), (7, 2, 21, 16, 23, 33)])
+    body = '<ellipse cx="0" cy="10" rx="12.5" ry="17"/><ellipse cx="0" cy="-10" rx="9" ry="10"/>'
+    out = f'<g transform="translate({x:.1f} {y:.1f}) scale({size})">'
+    if halo:
+        out += (f'<g fill="{halo}" stroke="{halo}" stroke-linejoin="round">'
+                f'<g stroke-width="5.2">{body}</g><path d="{legs}" fill="none" stroke-width="10.2" stroke-linecap="round"/></g>')
+    return (out + f'<g fill="{fill}">{body}</g><path d="{legs}" fill="none" stroke="{fill}" stroke-width="5" '
+            'stroke-linecap="round" stroke-linejoin="round"/></g>')
+
+
+def halftone(x0: float, y0: float, cols: int, rows: int, dx: float, dy: float, r0: float, r1: float,
+             fill: str, opacity: float) -> str:
+    """Comic shading: dots that shrink from the first column to the last."""
+    dots = "".join(f'<circle cx="{x0 + i * dx:.1f}" cy="{y0 + j * dy + (i % 2) * dy * .5:.1f}" '
+                   f'r="{(r0 + (r1 - r0) * i / max(cols - 1, 1)):.2f}"/>'
+                   for j in range(rows) for i in range(cols))
+    return f'<g fill="{fill}" fill-opacity="{opacity}">{dots}</g>'
+
+
+def sway(x: float, amp: float, dur: float) -> str:
+    """Seamless pendulum around (x, 0)."""
+    return (f'<animateTransform attributeName="transform" type="rotate" '
+            f'values="0 {x:.1f} 0;{amp} {x:.1f} 0;0 {x:.1f} 0;{-amp} {x:.1f} 0;0 {x:.1f} 0" dur="{dur}s" '
+            'repeatCount="indefinite" calcMode="spline" keyTimes="0;.25;.5;.75;1" '
+            'keySplines=".4 0 .6 1;.4 0 .6 1;.4 0 .6 1;.4 0 .6 1"/>')
+
+
+def spidey(t: Theme) -> str:
+    """A red and blue comic strip: Spidey hangs upside down, a spider lowers beside him."""
+    w, h = 1200, 300
+    red, blue = ("#c9182b", "#1c3b8f") if t.name == "dark" else ("#d0212f", "#2649a7")
+    deep, ink, cream = ("#840a19", "#08090f", "#f6f0e2") if t.name == "dark" else ("#9a0f1f", "#11111a", "#fbf6ea")
+    ph = 300
+    pw, hx, hy = ph * 520 / 780, 856, 10
+    fx, fy = hx + SPIDEY_FOOT[0] * pw, hy + SPIDEY_FOOT[1] * ph      # where the silk ties on
+    sx, sy, ss = 786, 152, .62                                       # the little spider's thread end
+    b64 = base64.b64encode(SPIDEY_HANG.read_bytes()).decode()
+    hang = f'<image href="data:image/webp;base64,{b64}" x="{hx}" y="{hy}" width="{pw:.1f}" height="{ph}"/>'
+    silk = lambda x, y, a, b, d: (
+        f'<g><g class="live">{sway(x, a, b)}'
+        f'<path d="M{x:.1f} 0V{y:.1f}" stroke="{ink}" stroke-width="6"/>'
+        f'<path d="M{x:.1f} 0V{y:.1f}" stroke="{cream}" stroke-width="2.6"/>{d}</g>'
+        f'<g class="still"><path d="M{x:.1f} 0V{y:.1f}" stroke="{ink}" stroke-width="6"/>'
+        f'<path d="M{x:.1f} 0V{y:.1f}" stroke="{cream}" stroke-width="2.6"/>{d}</g></g>')
+    return finish(f"""{svg_open(w, h)}
+{style(t)}
+<defs>
+  <clipPath id="panel"><rect width="{w}" height="{h}" rx="20"/></clipPath>
+  <clipPath id="redside"><path d="M0 0H716L624 {h}H0Z"/></clipPath>
+  <clipPath id="blueside"><path d="M716 0H{w}V{h}H624Z"/></clipPath>
+</defs>
+<g clip-path="url(#panel)">
+  <rect width="{w}" height="{h}" fill="{blue}"/>
+  <g clip-path="url(#blueside)">
+    <path d="{sp.corner_web(w, 0, 330, 92, 181, 9, 8, 5)}" fill="none" stroke="#8aa8f2" stroke-opacity=".34" stroke-width="1.6" pathLength="1" class="spin"/>
+    {halftone(646, 8, 6, 18, 16, 16, 4.2, .8, "#8aa8f2", .42)}
+  </g>
+  <g clip-path="url(#redside)">
+    <rect width="716" height="{h}" fill="{red}"/>
+    <path d="{sp.corner_web(0, 0, 430, 6, 84, 8, 7, 3)}" fill="none" stroke="{ink}" stroke-opacity=".20" stroke-width="2" pathLength="1" class="spin"/>
+    {halftone(692, 14, 5, 18, -15, 16, 4.2, .9, deep, .85)}
+    <text x="101" y="65" class="mono" style="fill:{cream}" font-size="14.5" letter-spacing="2.6">SPIDER-SENSE</text>
+    <text x="598" y="65" class="mono" style="fill:{cream}" fill-opacity=".72" font-size="12.5" letter-spacing="1.3" text-anchor="end">AMAZING FANTASY #15 · 1962</text>
+    <text x="53" y="152" class="serif-i" style="fill:{cream}" font-size="62">With great power comes</text>
+    <text x="53" y="212" class="serif-i" style="fill:{cream}" font-size="62">great responsibility.</text>
+    <text x="56" y="254" class="mono" style="fill:{cream}" fill-opacity=".86" font-size="15">— Uncle Ben</text>
+  </g>
+  <path d="M716 0L624 {h}" stroke="{ink}" stroke-width="11"/>
+  <path d="M716 0L624 {h}" stroke="{cream}" stroke-width="3.4"/>
+  {spider(cream, "", 75, 58, .34)}
+  {silk(sx, sy - 12, -3.6, 4.6, spider(ink, cream, sx, sy, ss))}
+  {silk(fx, fy + 4, 2.4, 6.4, hang)}
+</g>
 </svg>
 """)
 
 
 HEADERS = {
-    "h-work": ("Selected work", f"{len(FEATURED) + len(COMPACT)} repositories"),
-    "h-stack": ("Toolbox", "what the repos are built with"),
-    "h-play": ("Play", "you vs the bot, live"),
+    "h-work": ("Selected work", "eight repos, eight legs"),
+    "h-stack": ("Toolbox", "what it all hangs on"),
     "h-activity": ("Activity", "live from the GitHub API"),
 }
 
 
-def main() -> None:
+def main(footer_only: bool = False) -> None:
+    """footer_only is what the daily Action uses to refresh the skyline."""
     count = 0
     for t in (DARK, LIGHT):
         out = OUT / t.name
         out.mkdir(parents=True, exist_ok=True)
-        files = {"hero": hero(t), "stack": stack(t), "footer": footer(t)}
+        if footer_only:
+            (out / "footer.svg").write_text(footer(t), encoding="utf-8", newline="\n")
+            count += 1
+            continue
+        files = {"hero": hero(t), "spidey": spidey(t), "stack": stack(t), "footer": footer(t)}
         for slug, (title, note) in HEADERS.items():
             files[slug] = header(t, title, note)
         for i, p in enumerate(FEATURED, 1):
@@ -451,4 +684,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    main("--footer" in sys.argv)
