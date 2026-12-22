@@ -216,7 +216,7 @@ COMPACT = [
      "Scores a resume against a job description, checks ATS readiness, rewrites weak bullets."),
     ("ArbitrageIQ", "ArbitrageIQ", "fastapi", "FastAPI",
      "Shows a reseller which SKUs actually make money once fees, GST and refunds are counted."),
-    ("Waddlebyte", "", "react", "React",
+    ("Waddlebyte", "https://waddle-byte.vercel.app/", "react", "React",
      "Site for a small web studio. All of its design and copy live in one config file."),
 ]
 
@@ -461,7 +461,7 @@ def compact(t: Theme, idx: int, name: str, repo: str, logo_key: str, lang: str, 
 <line x1="36" y1="204" x2="{w - 36}" y2="204" stroke="{t.border}" stroke-width="1.2" />
 {logo(logo_key, t, 36, 222, 24)}
 <text x="70" y="240" class="mono" font-size="16">{escape(lang)}</text>
-<text x="{w - 36}" y="240" class="mono" font-size="16" text-anchor="end">{escape("inbesat/" + repo if repo else "private repo")}</text>
+<text x="{w - 36}" y="240" class="mono" font-size="16" text-anchor="end">{escape(repo.removeprefix("https://").rstrip("/") if repo.startswith("http") else "inbesat/" + repo if repo else "private repo")}</text>
 </g>
 </svg>
 """)
@@ -522,7 +522,7 @@ def skyline(t: Theme, base: int, w: int) -> str:
 
 
 SPIDEY_SWING = ROOT / "scripts" / "scene" / "spidey-swing.webp"
-SPIDEY_HAND = (0.4035, 0.1386)     # where the raised hand sits in that picture
+SPIDEY_HAND = (0.3911, 0.1394)     # where the raised hand sits in that picture
 
 
 def swinging_spidey(t: Theme, w: int) -> str:
@@ -568,7 +568,7 @@ def footer(t: Theme) -> str:
 # ---------------------------------------------------------------- spidey
 
 SPIDEY_HANG = ROOT / "scripts" / "scene" / "spidey-hang.webp"
-SPIDEY_FOOT = (0.4236, 0.1163)   # where the silk ties on in that picture
+SPIDEY_FOOT = (0.4002, 0.1151)   # where the silk ties on in that picture
 
 
 def spider(fill: str, halo: str = "", x: float = 0, y: float = 0, size: float = 1) -> str:
@@ -660,6 +660,12 @@ HEADERS = {
 }
 
 
+def frozen(svg: str) -> str:
+    """The still twin shown by <picture> when prefers-reduced-motion is on.
+    CSS-only because SMIL inside an <img> ignores the media query in Chromium."""
+    return svg.replace("</style>", ".live{display:none!important}.still{display:inline!important}*{animation:none!important}\n</style>", 1)
+
+
 def main(footer_only: bool = False) -> None:
     """footer_only is what the daily Action uses to refresh the skyline."""
     count = 0
@@ -667,19 +673,19 @@ def main(footer_only: bool = False) -> None:
         out = OUT / t.name
         out.mkdir(parents=True, exist_ok=True)
         if footer_only:
-            (out / "footer.svg").write_text(footer(t), encoding="utf-8", newline="\n")
-            count += 1
-            continue
-        files = {"hero": hero(t), "spidey": spidey(t), "stack": stack(t), "footer": footer(t)}
-        for slug, (title, note) in HEADERS.items():
-            files[slug] = header(t, title, note)
-        for i, p in enumerate(FEATURED, 1):
-            files[f"featured-{i}"] = featured(t, i, p)
-        for i, c in enumerate(COMPACT, 1):
-            files[f"card-{i}"] = compact(t, i, *c)
+            files = {"footer": footer(t)}
+        else:
+            files = {"hero": hero(t), "spidey": spidey(t), "stack": stack(t), "footer": footer(t)}
+            for slug, (title, note) in HEADERS.items():
+                files[slug] = header(t, title, note)
+            for i, p in enumerate(FEATURED, 1):
+                files[f"featured-{i}"] = featured(t, i, p)
+            for i, c in enumerate(COMPACT, 1):
+                files[f"card-{i}"] = compact(t, i, *c)
         for slug, svg in files.items():
-            (out / f"{slug}.svg").write_text(svg, encoding="utf-8", newline="\n")
-            count += 1
+            for name, body in ((slug, svg), (f"{slug}-still", frozen(svg))):
+                (out / f"{name}.svg").write_text(body, encoding="utf-8", newline="\n")
+                count += 1
     print(f"wrote {count} files")
 
 

@@ -14,7 +14,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 FRAMES = ROOT / ".frames"
-FPS = 20
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -43,17 +42,21 @@ class Handler(SimpleHTTPRequestHandler):
 def encode() -> None:
     from PIL import Image, ImageDraw
 
+    # 64 frames at 960px keeps the banner around 1 MB per theme; GitHub shows it under 900px anyway.
     for theme in ("dark", "light"):
-        frames = [Image.open(f).convert("RGB") for f in sorted(FRAMES.glob(f"{theme}-[0-9]*.png"))]
-        w, h = frames[0].size
+        raw = [Image.open(f).convert("RGB") for f in sorted(FRAMES.glob(f"{theme}-[0-9]*.png"))]
+        frames = [raw[round(i * (len(raw) - 1) / 63)] for i in range(64)]
+        w0, h0 = frames[0].size
+        w, h = 960, round(h0 * 960 / w0)
         mask = Image.new("L", (w * 4, h * 4), 0)
         ImageDraw.Draw(mask).rounded_rectangle((0, 0, w * 4 - 1, h * 4 - 1), 72, fill=255)
         mask = mask.resize((w, h), Image.LANCZOS)
+        frames = [f.resize((w, h), Image.LANCZOS) for f in frames]
         for f in frames:
             f.putalpha(mask)
         out = ROOT / "assets" / theme / "banner.webp"
-        frames[3].save(out.with_name("banner-still.webp"), quality=86)   # shown for prefers-reduced-motion
-        frames[0].save(out, save_all=True, append_images=frames[1:], duration=1000 // FPS, loop=0, quality=72, method=4)
+        frames[2].save(out.with_name("banner-still.webp"), quality=86)   # shown for prefers-reduced-motion
+        frames[0].save(out, save_all=True, append_images=frames[1:], duration=81, loop=0, quality=54, method=4)
         print(out.name, theme, len(frames), "frames", out.stat().st_size // 1024, "KB")
     # Poses for the SVGs. See make_sprites.py for the exact calls.
     scene = ROOT / "scripts" / "scene"

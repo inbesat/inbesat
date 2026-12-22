@@ -4,7 +4,10 @@ sys.path.insert(0,"scripts")
 spec=importlib.util.spec_from_file_location("b","scripts/build_assets.py");b=importlib.util.module_from_spec(spec);sys.modules["b"]=b;spec.loader.exec_module(b)
 R="https://github.com/inbesat/"
 def pic(name, alt, width="100%", attrs=""):
-    return (f'<picture><source media="(prefers-color-scheme: dark)" srcset="assets/dark/{name}.svg"/>'
+    still="(prefers-reduced-motion: reduce)"; dark="(prefers-color-scheme: dark)"
+    return (f'<picture><source media="{still} and {dark}" srcset="assets/dark/{name}-still.svg"/>'
+            f'<source media="{still}" srcset="assets/light/{name}-still.svg"/>'
+            f'<source media="{dark}" srcset="assets/dark/{name}.svg"/>'
             f'<img src="assets/light/{name}.svg" width="{width}" alt="{alt}"{attrs}/></picture>')
 def ext(dark, light, alt, attrs=""):
     return (f'<picture><source media="(prefers-color-scheme: dark)" srcset="{dark}"/>'
@@ -12,15 +15,15 @@ def ext(dark, light, alt, attrs=""):
 feat="\n\n".join(f'<a href="{R}{p["repo"]}">{pic(f"featured-{i}", p["name"]+": "+p["desc"])}</a>' for i,p in enumerate(b.FEATURED,1))
 def card(i, c):
     img = pic(f"card-{i}", c[0]+": "+c[4], "49%")
-    return f'<a href="{R}{c[1]}">{img}</a>' if c[1] else img   # no repo name = private, so no link
+    return f'<a href="{c[1] if c[1].startswith("http") else R + c[1]}">{img}</a>' if c[1] else img   # no repo name = private, so no link
 cards=[card(i,c) for i,c in enumerate(b.COMPACT,1)]
 rows="\n".join(" ".join(cards[i:i+2]) for i in range(0,len(cards),2))
-sd="bg_color=00000000&title_color=eceae4&text_color=b0aea6&icon_color=ff6a33&border_color=30363d&ring_color=ff6a33"
-sl="bg_color=00000000&title_color=1d1c1a&text_color=4f4d48&icon_color=e8541c&border_color=d6d3cb&ring_color=e8541c"
-st="https://github-readme-stats.vercel.app/api?username=inbesat&show_icons=true&count_private=true&hide_rank=true&"
+sd="bg_color=00000000&title_color=f25a6a&text_color=b0aea6&icon_color=f25a6a&border_color=30363d&ring_color=6f8fb8"
+sl="bg_color=00000000&title_color=c9182b&text_color=4f4d48&icon_color=c9182b&border_color=d6d3cb&ring_color=2649a7"
+st="https://github-readme-stats.vercel.app/api?username=inbesat&show_icons=true&count_private=true&hide_rank=true&custom_title=Inbesat%27s%20GitHub%20Stats&"
 tl="https://github-readme-stats.vercel.app/api/top-langs/?username=inbesat&layout=compact&langs_count=6&"
-kd="background=00000000&border=30363d&ring=ff6a33&fire=ff6a33&currStreakNum=eceae4&sideNums=eceae4&currStreakLabel=ff7d4d&sideLabels=b0aea6&dates=8f8d86&stroke=30363d"
-kl="background=00000000&border=d6d3cb&ring=e8541c&fire=e8541c&currStreakNum=1d1c1a&sideNums=1d1c1a&currStreakLabel=b93c0c&sideLabels=4f4d48&dates=66645e&stroke=d6d3cb"
+kd="background=00000000&border=30363d&ring=f25a6a&fire=f25a6a&currStreakNum=eceae4&sideNums=eceae4&currStreakLabel=8aa8f2&sideLabels=b0aea6&dates=8f8d86&stroke=30363d"
+kl="background=00000000&border=d6d3cb&ring=d0212f&fire=d0212f&currStreakNum=1d1c1a&sideNums=1d1c1a&currStreakLabel=1c3b8f&sideLabels=4f4d48&dates=66645e&stroke=d6d3cb"
 sk="https://streak-stats.demolab.com?user=inbesat&"
 def banner(alt):
     still="(prefers-reduced-motion: reduce)"; dark="(prefers-color-scheme: dark)"

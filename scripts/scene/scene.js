@@ -59,9 +59,9 @@ void main() {
     reds = true; wv = web(vec2(atan(p.x, p.z + .03) * 1.6, (p.y - 1.5) * 15.));
   } else if (arm) {
     if (ax > .55) { reds = true; wv = web(vec2(atan(p.z + .05, p.y - 1.438), ax * 16.)); }           // glove
-    else if (ax < .26 && p.y > 1.40) { reds = true; wv = web(vec2(atan(p.x, p.z + .02) * 2., p.y * 14.)); }  // shoulder
-  } else if (p.y > .93) {                       // red chest and back, blue flanks
-    if (ax < .122 || p.y > 1.455) { reds = true; wv = web(vec2(atan(p.x, p.z + .02) * 2., p.y * 14.)); }
+    else if (ax < .32 && p.y > 1.40) { reds = true; wv = web(vec2(atan(p.x, p.z + .02) * 2., p.y * 14.)); }  // shoulder
+  } else if (p.y > 1.085) {                     // red chest and back to the waist, blue flanks
+    if (ax < .16 || p.y > 1.435) { reds = true; wv = web(vec2(atan(p.x, p.z + .02) * 2., p.y * 14.)); }
   } else {                                      // blue legs, red boots with a pointed top
     float notch = .05 * (1. - smoothstep(0., .05, abs(ax - .085)));
     if (p.y < .34 + notch) { reds = true; wv = web(vec2(atan(p.x - sx * .085, p.z), p.y * 16.)); }
@@ -80,7 +80,7 @@ void main() {
   float rim = smoothstep(.62, .74, 1. - max(dot(N, normalize(vView)), 0.)) * smoothstep(.0, .5, dot(N, normalize(vec3(.9, .35, -.5))));
   col = mix(col, uRim, rim * .75);
   // Chest spider.
-  if (reds && !arm && !head && p.z > .06 && ax < .062 && p.y > 1.24 && p.y < 1.46) {
+  if (reds && !arm && !head && p.z > .06 && ax < .075 && p.y > 1.24 && p.y < 1.46) {
     vec2 c = vec2(ax, p.y - 1.345);
     float d = length(vec2(c.x / .0095, c.y / .022)) - 1.;
     d = min(d, seg(c, vec2(.006, .012), vec2(.024, .036)) - .003);
@@ -107,6 +107,48 @@ void main() {
   #include <colorspace_fragment>
 }`,
 });
+// Classic male hero build: broad shoulders and chest, thick arms and neck,
+// narrow hips, flatter glutes, heavier calves and jaw. Bind-space reshape.
+const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function reshape(geo) {
+  if (geo.userData.reshaped) return;
+  geo.userData.reshaped = true;
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const sx = x < 0 ? -1 : 1, ax = Math.abs(x);
+    if (y > .86 && y < 1.57 && ax < .30) {                 // torso V-taper
+      const chest = ss(1.18, 1.36, y) * (1 - .45 * ss(1.47, 1.57, y));
+      const hips = ss(.84, .95, y) * (1 - ss(1.00, 1.14, y));
+      const waist = ss(1.02, 1.10, y) * (1 - ss(1.16, 1.30, y));
+      x *= 1 + .19 * chest * (1 - .4 * ss(.17, .30, ax)) - .13 * hips - .02 * waist;
+      if (y > 1.16) z *= 1 + .10 * chest;
+      if (z < 0) z *= 1 - .15 * hips;
+    }
+    if (ax > .19 && y > 1.28 && y < 1.60) {                // arms and hands
+      const f = 1 + .21 * ss(.19, .28, ax) * (1 - ss(.64, .76, ax)) + .13 * ss(.64, .76, ax);
+      y = 1.438 + (y - 1.438) * f; z = -.05 + (z + .05) * f;
+    }
+    if (y > 1.44 && y < 1.60 && ax < .10) {                // neck
+      const f = ss(1.44, 1.50, y) * (1 - ss(1.57, 1.60, y));
+      x *= 1 + .2 * f; z *= 1 + .16 * f;
+    }
+    if (y > 1.55) {                                        // head and jaw
+      const f = ss(1.55, 1.62, y);
+      x *= 1 + .065 * f; z *= 1 + .05 * f;
+    }
+    if (y < .86 && ax < .22) {                             // thighs, calves and boots
+      const calf = ss(.10, .32, y) * (1 - ss(.42, .55, y));
+      const f = 1 + .05 * ss(.55, .78, y) * (1 - ss(.80, .86, y)) + .14 * calf;
+      x = sx * .082 + (x - sx * .082) * f;
+      z = z * f;
+    }
+    pos.setXYZ(i, x, y, z);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  geo.computeBoundingBox(); geo.computeBoundingSphere();
+}
 const inkHull = new THREE.ShaderMaterial({
   side: THREE.BackSide, uniforms: { uInk: suitUniforms.uInk, uPx: { value: 2.6 }, uRes: { value: new THREE.Vector2(W, H) } },
   vertexShader: `${SKIN}
@@ -139,6 +181,7 @@ model.traverse((o) => { if (o.isBone) bone[o.name.replace(/^mixamorig:?/, "")] =
 model.updateMatrixWorld(true);
 const skinned = [];
 model.traverse((o) => { if (o.isSkinnedMesh) skinned.push(o); });
+for (const m of skinned) reshape(m.geometry);
 for (const m of skinned) {
   // Suit regions are written in metres, so store the bind pose in world units.
   m.frustumCulled = false;
@@ -180,11 +223,11 @@ function hand(side, kind) {
 
 // Poses: directions per bone, for the left-hand swing. Mirrored for the right.
 const POSES = {
-  swing: { Spine: [0, 1, .10], Spine1: [0, 1, .06], Spine2: [0, 1, 0], Neck: [0, 1, .35],
-    LeftArm: [.30, 1, .22], LeftForeArm: [-.02, 1, .10], LeftHand: [0, 1, .05],
-    RightArm: [-.75, -.55, -.55], RightForeArm: [-.55, -.35, .55], RightHand: [-.4, -.2, .8],
-    LeftUpLeg: [.22, -.55, .85], LeftLeg: [.05, -.75, -.75], LeftFoot: [.05, -.9, .1],
-    RightUpLeg: [-.20, -1, -.10], RightLeg: [-.10, -.75, -.75], RightFoot: [-.05, -.75, -.7] },
+  swing: { Spine: [0, 1, .10], Spine1: [0, 1, .06], Spine2: [0, 1, 0], Neck: [0, 1, .38],
+    LeftArm: [.34, 1, .18], LeftForeArm: [-.02, 1, .08], LeftHand: [0, 1, .05],
+    RightArm: [-.85, -.45, -.50], RightForeArm: [-.60, -.25, .55], RightHand: [-.45, -.10, .8],
+    LeftUpLeg: [.34, -.42, .86], LeftLeg: [.10, -.72, -.72], LeftFoot: [.08, -.88, .1],
+    RightUpLeg: [-.30, -.95, -.20], RightLeg: [-.08, -.66, -.80], RightFoot: [-.05, -.70, -.75] },
   kick: { Spine: [0, 1, -.12], Spine1: [0, 1, -.05], Spine2: [0, 1, .05], Neck: [0, 1, .4],
     LeftArm: [.18, 1, .40], LeftForeArm: [-.05, 1, .2], LeftHand: [0, 1, .1],
     RightArm: [-.9, -.1, -.5], RightForeArm: [-.75, .25, .25], RightHand: [-.6, .3, .5],
@@ -196,10 +239,10 @@ const POSES = {
     LeftUpLeg: [.50, -.75, .55], LeftLeg: [.30, -.65, -.95], LeftFoot: [.2, -.6, -.7],
     RightUpLeg: [-.30, -.95, -.35], RightLeg: [-.15, -.8, -.75], RightFoot: [-.1, -.7, -.8] },
   hang: { Spine: [0, 1, .04], Spine1: [0, 1, .08], Spine2: [0, 1, .06], Neck: [0, 1, .4],
-    LeftArm: [.42, .88, .16], LeftForeArm: [.28, .92, .32], LeftHand: [.2, .9, .45],
-    RightArm: [-.42, .88, .16], RightForeArm: [-.28, .92, .32], RightHand: [-.2, .9, .45],
-    LeftUpLeg: [.06, -1, .04], LeftLeg: [.04, -1, -.03], LeftFoot: [.03, -.92, .3],
-    RightUpLeg: [-.50, -.80, .06], RightLeg: [.55, -.45, -.65], RightFoot: [.2, -.6, -.75] },
+    LeftArm: [.55, .82, .18], LeftForeArm: [.38, .88, .30], LeftHand: [.25, .88, .42],
+    RightArm: [-.55, .82, .18], RightForeArm: [-.38, .88, .30], RightHand: [-.25, .88, .42],
+    LeftUpLeg: [.12, -1, .08], LeftLeg: [.08, -1, .0], LeftFoot: [.04, -.9, .3],
+    RightUpLeg: [-.72, -.62, .12], RightLeg: [-.12, -.95, -.30], RightFoot: [-.08, -.82, -.55] },
 };
 const mirror = (p) => Object.fromEntries(Object.entries(p).map(([n, [x, y, z]]) =>
   [n.startsWith("Left") ? n.replace("Left", "Right") : n.replace("Right", "Left"), [-x, y, z]]));
