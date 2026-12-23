@@ -918,8 +918,7 @@ def activity(t: Theme) -> str:
 <rect x="1.5" y="1.5" width="{w - 3}" height="{h - 3}" rx="21.5" fill="none" stroke="url(#rim)" stroke-width="1.6"/>
 <rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="22" fill="none" stroke="{t.accent}" stroke-width="2" stroke-linecap="round" pathLength="1000" class="edge"/>
 <g class="reveal">
-  <text x="44" y="132" class="serif" font-size="116" letter-spacing="-2">{total:,}</text>
-  <text x="{60 + 41 * len(f'{total:,}')}" y="130" class="sans" font-size="27">contributions in the last year</text>
+  <text x="44" y="132" class="serif" font-size="116" letter-spacing="-2">{total:,}<tspan class="sans" dx="20" dy="-2" font-size="27" letter-spacing="0">contributions in the last year</tspan></text>
 </g>
 {stats}
 <g transform="translate({ACT_HUB[0]} {ACT_HUB[1]}) scale(1 {ACT_TILT})">
