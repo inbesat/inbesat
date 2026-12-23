@@ -19,17 +19,9 @@ days=[d for w in b.ACTIVITY["weeks"] for d in w]
 busiest=max(days,key=lambda d:d[1])
 activity_alt=(f"A year of contributions on a leaning web: every active day is a glass bead raised on silk, higher for busier days. "
               f"Busiest day: {b.ac.pretty(busiest[0])}. Spider-Man hangs above it and shoots webs at the top days.")
-def banner(alt):
-    still="(prefers-reduced-motion: reduce)"; dark="(prefers-color-scheme: dark)"
-    return (f'<picture><source media="{still} and {dark}" srcset="assets/dark/banner-still.webp"/>'
-            f'<source media="{still}" srcset="assets/light/banner-still.webp"/>'
-            f'<source media="{dark}" srcset="assets/dark/banner.webp"/>'
-            f'<img src="assets/light/banner.webp" width="100%" alt="{alt}"/></picture>')
-readme=f'''<a href="{R}">{banner("Inbesat. Spider-Man swings through a city on a silk line.")}</a>
+readme=f'''<a href="{R}">{pic("masthead", "Inbesat. With great power comes great responsibility. Spider-Man hangs upside down from a silk thread in front of a full moon over a city skyline.")}</a>
 
 {pic("hero", "Inbesat. I build AI agents and the tools around them. A spider walks a web that holds my eight projects. Assistants that run on your own machine, a CLI coding agent written from scratch, and full-stack apps.")}
-
-{pic("spidey", "Spider-sense: With great power comes great responsibility. Spider-Man hangs upside down from a silk thread on a red and blue web panel, next to a small spider lowering itself on its own silk.")}
 
 {pic("h-work", "Selected work")}
 

@@ -20,13 +20,13 @@ Design decisions (one line each):
   decoration.
 - Suit red marks what is live: the spider, the knots in the web, the italic
   phrase. Suit blue only supports it. Amber belongs to lit windows, in the
-  banner and in the footer city.
+  masthead and in the footer city.
 - Motif: an orb web. In the hero it holds the eight real repos, tied to the
   headline; every section hangs off the same silk. The spider, the web-slinger
-  in the banner and the Spidey strip (scripts/scene, scripts/spider.py) are
-  original drawings; the web-slinger wears the classic red and blue suit.
-- Motion: the web-slinger swings through the banner, one walking spider works
-  the hero web, Spidey hangs upside down in his strip and swings over the
+  (scripts/scene, scripts/spider.py) are original drawings; the web-slinger wears the classic red and blue suit.
+- Masthead: the name on suit red, Spidey hanging in front of the moon on suit
+  blue, cut like a comic cover. One strong image instead of a banner and a strip.
+- Motion: one walking spider works the hero web, Spidey swings over the
   footer skyline. In Activity the year is a tilted web of glass beads that he
   shoots silk at. Project cards are liquid glass over
   webbed suit colour, each with its own spider.
@@ -128,7 +128,7 @@ MOTION = """
 .ring { transform-box: fill-box; transform-origin: center; animation: ring 2.8s ease-out infinite; }
 @keyframes ring { from { opacity: .7; transform: scale(1); } to { opacity: 0; transform: scale(2.6); } }
 """
-REDUCED = MOTION + "@media (prefers-reduced-motion: reduce) { * { animation: none !important; } .live { display: none; } .still { display: inline; } }"
+REDUCED = MOTION + "@media (prefers-reduced-motion: reduce) { * { animation: none !important; } .live, .glint, .sweep { display: none; } .still { display: inline; } }"
 
 
 def font_css(body: str) -> str:
@@ -563,7 +563,7 @@ def stack(t: Theme) -> str:
 
 # ---------------------------------------------------------------- footer
 
-# Same sky, walls and lamp light as the banner, so the page ends where it began.
+# Same night and lamp light as the masthead, so the page ends where it began.
 CITY = {
     "dark": dict(top="#0b1026", mid="#2a1a3a", low="#6b2445", far="#1a1636", wall="#141a36", edge="#2b3564",
                  lit="#ffb45e", off="#0a0e20", moon="#f7ead0", line="#f6f0e2"),
@@ -665,6 +665,7 @@ def footer(t: Theme) -> str:
 # ---------------------------------------------------------------- spidey
 
 SPIDEY_HANG = ROOT / "scripts" / "scene" / "spidey-hang.webp"
+SPIDEY_HANG_LARGE = SPIDEY_HANG.with_name("spidey-hang-large.webp")   # same picture, for the masthead
 SPIDEY_FOOT = (0.4002, 0.1151)   # where the silk ties on in that picture
 
 
@@ -700,51 +701,90 @@ def sway(x: float, amp: float, dur: float) -> str:
             'keySplines=".4 0 .6 1;.4 0 .6 1;.4 0 .6 1;.4 0 .6 1"/>')
 
 
-def spidey(t: Theme) -> str:
-    """A red and blue comic strip: Spidey hangs upside down, a spider lowers beside him."""
-    w, h = 1200, 300
+def city_row(base: float, x0: float, x1: float, low: float, high: float, seed: int, lit: str = "") -> tuple[str, str]:
+    """(silhouette, lit windows) of a row of towers; some carry a mast or a water tank."""
+    rnd = random.Random(seed)
+    walls, panes, x = "", "", x0
+    while x < x1:
+        bw, bh = rnd.uniform(38, 74), rnd.uniform(low, high)
+        top = base - bh
+        walls += f"M{x:.0f} {base}V{top:.0f}H{x + bw:.0f}V{base}Z"
+        extra = rnd.random()
+        if extra < .25:
+            walls += f"M{x + bw / 2 - 1.5:.1f} {top:.0f}v-24h3v24z"
+        elif extra < .5:
+            walls += f"M{x + bw * .3:.1f} {top:.0f}v-13l9 -7l9 7v13z"
+        if lit:
+            for row in range(int((bh - 12) // 17)):
+                for col in range(int((bw - 12) // 13)):
+                    if rnd.random() < .34:
+                        panes += f"M{x + 8 + col * 13:.1f} {top + 11 + row * 17:.1f}h6v8h-6z"
+        x += bw + rnd.uniform(-2, 5)
+    return walls, panes
+
+
+def masthead(t: Theme) -> str:
+    """The page opens like a comic cover: the name on suit red, Spidey against the moon on suit blue."""
+    w, h, rx = 1200, 470, 30
     red, blue, deep, ink, cream = SUIT[t.name]
-    ph = 300
-    pw, hx, hy = ph * 520 / 780, 856, 10
-    fx, fy = hx + SPIDEY_FOOT[0] * pw, hy + SPIDEY_FOOT[1] * ph      # where the silk ties on
-    sx, sy, ss = 786, 152, .62                                       # the little spider's thread end
-    b64 = base64.b64encode(SPIDEY_HANG.read_bytes()).decode()
-    hang = f'<image href="data:image/webp;base64,{b64}" x="{hx}" y="{hy}" width="{pw:.1f}" height="{ph}"/>'
-    silk = lambda x, y, a, b, d: (
-        f'<g><g class="live">{sway(x, a, b)}'
-        f'<path d="M{x:.1f} 0V{y:.1f}" stroke="{ink}" stroke-width="6"/>'
-        f'<path d="M{x:.1f} 0V{y:.1f}" stroke="{cream}" stroke-width="2.6"/>{d}</g>'
-        f'<g class="still"><path d="M{x:.1f} 0V{y:.1f}" stroke="{ink}" stroke-width="6"/>'
-        f'<path d="M{x:.1f} 0V{y:.1f}" stroke="{cream}" stroke-width="2.6"/>{d}</g></g>')
+    dark = t.name == "dark"
+    night, dusk = ("#0f1f55", "#2a55c4") if dark else ("#1c3b8f", "#4a78dc")
+    haze = "#1a357f" if dark else "#3158ac"
+    ember = "#8a0f20" if dark else "#a81324"
+    top, foot = 800, 672                                    # the cut between the two halves
+    mx, my, mr = 962, 214, 176                              # moon
+    ph = 400                                                # his picture, used as it is
+    pw = ph * 520 / 780
+    hx, hy = mx - .47 * pw, 6
+    fx, fy = hx + SPIDEY_FOOT[0] * pw, hy + SPIDEY_FOOT[1] * ph
+    b64 = base64.b64encode(SPIDEY_HANG_LARGE.read_bytes()).decode()
+    far, _ = city_row(h, 640, w, 60, 128, 12)
+    wall, lit = city_row(h, 640, w, 24, 78, 5, "lit")
+    hang = (f'<path d="M{fx:.1f} -20V{fy + 4:.1f}" stroke="{ink}" stroke-width="7"/><path d="M{fx:.1f} -20V{fy + 4:.1f}" stroke="{cream}" stroke-width="3"/>'
+            f'<image href="data:image/webp;base64,{b64}" x="{hx:.1f}" y="{hy}" width="{pw:.1f}" height="{ph}"/>')
+    extra = CARD_MOTION + """
+.lamp { animation: lamp 7s ease-in-out infinite; }
+@keyframes lamp { 0%, 70%, 100% { opacity: 1; } 82% { opacity: .5; } }
+"""
+    fill = f'style="fill:{cream}"'
     return finish(f"""{svg_open(w, h)}
-{style(t)}
-<defs>
-  <clipPath id="panel"><rect width="{w}" height="{h}" rx="20"/></clipPath>
-  <clipPath id="redside"><path d="M0 0H716L624 {h}H0Z"/></clipPath>
-  <clipPath id="blueside"><path d="M716 0H{w}V{h}H624Z"/></clipPath>
+{style(t, extra)}
+<defs>{glass_defs()}
+  <linearGradient id="hot" x1="0" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="{red}"/><stop offset=".55" stop-color="{red}"/><stop offset="1" stop-color="{ember}"/></linearGradient>
+  <linearGradient id="nightsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{night}"/><stop offset="1" stop-color="{dusk}"/></linearGradient>
+  <radialGradient id="halo"><stop offset=".55" stop-color="{cream}" stop-opacity=".34"/><stop offset="1" stop-color="{cream}" stop-opacity="0"/></radialGradient>
+  <clipPath id="panel"><rect width="{w}" height="{h}" rx="{rx}"/></clipPath>
+  <clipPath id="redside"><path d="M0 0H{top}L{foot} {h}H0Z"/></clipPath>
+  <clipPath id="blueside"><path d="M{top} 0H{w}V{h}H{foot}Z"/></clipPath>
+  <clipPath id="moon"><circle cx="{mx}" cy="{my}" r="{mr}"/></clipPath>
 </defs>
 <g clip-path="url(#panel)">
-  <rect width="{w}" height="{h}" fill="{blue}"/>
   <g clip-path="url(#blueside)">
-    <path d="{sp.corner_web(w, 0, 330, 92, 181, 9, 8, 5)}" fill="none" stroke="#8aa8f2" stroke-opacity=".34" stroke-width="1.6" pathLength="1" class="spin"/>
-    {halftone(646, 8, 6, 18, 16, 16, 4.2, .8, "#8aa8f2", .42)}
+    <rect width="{w}" height="{h}" fill="url(#nightsky)"/>
+    <circle cx="{mx}" cy="{my}" r="{mr * 1.7:.0f}" fill="url(#halo)"/>
+    <circle cx="{mx}" cy="{my}" r="{mr}" fill="{cream}"/>
+    <g clip-path="url(#moon)">{halftone(mx + mr, my - mr, 13, 26, -14, 14, 6, .5, "#d9a86a", .5)}</g>
+    <path d="{far}" fill="{haze}"/>
+    <path d="{wall}" fill="{ink}"/><path class="lamp" d="{lit}" fill="#ffb45e"/>
   </g>
   <g clip-path="url(#redside)">
-    <rect width="716" height="{h}" fill="{red}"/>
-    <path d="{sp.corner_web(0, 0, 430, 6, 84, 8, 7, 3)}" fill="none" stroke="{ink}" stroke-opacity=".20" stroke-width="2" pathLength="1" class="spin"/>
-    {halftone(692, 14, 5, 18, -15, 16, 4.2, .9, deep, .85)}
-    <text x="101" y="65" class="mono" style="fill:{cream}" font-size="18" letter-spacing="2.4">SPIDER-SENSE</text>
-    <text x="598" y="65" class="mono" style="fill:{cream}" fill-opacity=".85" font-size="15.5" letter-spacing=".8" text-anchor="end">AMAZING FANTASY #15 · 1962</text>
-    <text x="53" y="152" class="serif-i" style="fill:{cream}" font-size="62">With great power comes</text>
-    <text x="53" y="212" class="serif-i" style="fill:{cream}" font-size="62">great responsibility.</text>
-    <text x="56" y="254" class="mono" style="fill:{cream}" fill-opacity=".92" font-size="19">Uncle Ben</text>
+    <rect width="{top}" height="{h}" fill="url(#hot)"/>
+    <path d="{sp.corner_web(0, 0, 640, 4, 86, 9, 9, 3)}" fill="none" stroke="{ink}" stroke-opacity=".22" stroke-width="2.2" pathLength="1" class="spin"/>
+    <path d="{sp.corner_web(0, 0, 640, 4, 86, 9, 9, 3)}" fill="none" stroke="{cream}" stroke-opacity=".75" stroke-width="1.8" pathLength="1" class="glint"/>
+    <g>{"".join(f'<circle cx="{top - 14 - c * 17 - (r * 17 + c % 2 * 8) * (top - foot) / h:.1f}" cy="{r * 17 + c % 2 * 8}" r="{5 - c * .72:.2f}" fill="{deep}" fill-opacity=".8"/>' for c in range(6) for r in range(29))}</g>
   </g>
-  <path d="M716 0L624 {h}" stroke="{ink}" stroke-width="11"/>
-  <path d="M716 0L624 {h}" stroke="{cream}" stroke-width="3.4"/>
-  {spider(cream, "", 75, 58, .34)}
-  {silk(sx, sy - 12, -3.6, 4.6, spider(ink, cream, sx, sy, ss))}
-  {silk(fx, fy + 4, 2.4, 6.4, hang)}
+  <path d="M{top} 0L{foot} {h}" stroke="{ink}" stroke-width="13"/>
+  <path d="M{top} 0L{foot} {h}" stroke="{cream}" stroke-width="4"/>
+  <g class="live">{sway(fx, 2.2, 6.4)}{hang}</g><g class="still">{hang}</g>
+  <g transform="skewX(-18)"><rect class="sweep" width="{w}" height="{h}" fill="url(#beam)"/></g>
 </g>
+<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="{rx - 1}" fill="none" stroke="url(#rim)" stroke-width="2"/>
+{spider(cream, "", 70, 62, .42)}
+<text x="100" y="69" class="mono" {fill} font-size="20" letter-spacing="2.4">SPIDER-SENSE</text>
+<g class="reveal"><text x="50" y="286" class="serif-i" font-size="226" letter-spacing="-5" fill="{ink}" fill-opacity=".38" transform="translate(6 7)">Inbesat</text>
+<text x="50" y="286" class="serif-i" {fill} font-size="226" letter-spacing="-5">Inbesat</text></g>
+<g class="reveal" style="--d:.25s"><text x="58" y="366" class="serif-i" {fill} font-size="38">With great power comes great responsibility.</text>
+<text x="60" y="412" class="mono" {fill} font-size="19">Uncle Ben, Amazing Fantasy #15, 1962</text></g>
 </svg>
 """)
 
@@ -1006,7 +1046,7 @@ HEADERS = {
 def frozen(svg: str) -> str:
     """The still twin shown by <picture> when prefers-reduced-motion is on.
     CSS-only because SMIL inside an <img> ignores the media query in Chromium."""
-    return svg.replace("</style>", ".live{display:none!important}.still{display:inline!important}*{animation:none!important}\n</style>", 1)
+    return svg.replace("</style>", ".live,.glint,.sweep{display:none!important}.still{display:inline!important}*{animation:none!important}\n</style>", 1)
 
 
 def main(daily_only: bool = False) -> None:
@@ -1018,7 +1058,7 @@ def main(daily_only: bool = False) -> None:
         if daily_only:
             files = {"activity": activity(t), "footer": footer(t)}
         else:
-            files = {"hero": hero(t), "spidey": spidey(t), "stack": stack(t), "activity": activity(t), "footer": footer(t)}
+            files = {"hero": hero(t), "masthead": masthead(t), "stack": stack(t), "activity": activity(t), "footer": footer(t)}
             for slug, (title, note) in HEADERS.items():
                 files[slug] = header(t, title, note)
             for i, p in enumerate(FEATURED, 1):
