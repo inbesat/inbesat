@@ -27,7 +27,8 @@ Design decisions (one line each):
   original drawings; the web-slinger wears the classic red and blue suit.
 - Motion: the web-slinger swings through the banner, one walking spider works
   the hero web, Spidey hangs upside down in his strip and swings over the
-  footer skyline. prefers-reduced-motion swaps in still versions.
+  footer skyline. In Activity the year is a tilted web of glass beads that he
+  shoots silk at. prefers-reduced-motion swaps in still versions.
 """
 
 from __future__ import annotations
@@ -47,6 +48,7 @@ from xml.sax.saxutils import escape
 from fontTools import subset
 from fontTools.ttLib import TTFont
 
+import activity as ac
 import spider as sp
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -69,14 +71,16 @@ class Theme:
     blue: str
     page: str
     silk: str
+    silk_hi: str        # silk that has to read on glass
+    shot: str           # freshly fired silk
 
 
 DARK = Theme("dark", ink="#eceae4", muted="#b0aea6", faint="#8f8d86", line="#30363d",
              surface="#151b23", border="#2b313a", accent="#f0364a", accent_text="#ff6b7a",
-             blue="#3b6ee0", page="#0d1117", silk="#4d5663")
+             blue="#3b6ee0", page="#0d1117", silk="#4d5663", silk_hi="#8b96a8", shot="#f6f0e2")
 LIGHT = Theme("light", ink="#1d1c1a", muted="#4f4d48", faint="#66645e", line="#d6d3cb",
               surface="#fbfaf7", border="#e2dfd7", accent="#c9182b", accent_text="#a31424",
-              blue="#2f55b8", page="#ffffff", silk="#b3b1ab")
+              blue="#2f55b8", page="#ffffff", silk="#b3b1ab", silk_hi="#8d8b86", shot="#1d1c1a")
 
 SERIF = "'Instrument Serif'"
 SERIF_I = "'Instrument Serif Italic'"
@@ -175,6 +179,8 @@ def logo(key: str, theme: Theme, x: float, y: float, size: float) -> str:
 
 
 # ---------------------------------------------------------------- data
+
+ACTIVITY = json.loads(ac.FILE.read_text(encoding="utf-8"))
 
 # Real creation dates from the GitHub API, oldest first, clockwise around the
 # web: (label, date, distance from hub, angle in degrees, label side).
@@ -400,7 +406,7 @@ def featured(t: Theme, idx: int, p: dict) -> str:
             f'<text x="1150" y="{y}" class="sans-b" font-size="21" text-anchor="end">{escape(v)}</text>'
             f'<line x1="784" y1="{y + 17}" x2="1150" y2="{y + 17}" stroke="{t.border}" stroke-width="1.2" /></g>'
         )
-    # Glass accent (antislop R-10 cap: two elements, these two cards only).
+    # Glass accent (the two flagship cards and the Activity panel, nowhere else).
     # Purpose: the two flagship projects are the page focal point; a pane of
     # frosted glass over a blurred accent light lifts them above the flat cards.
     dark = t.name == "dark"
@@ -503,9 +509,6 @@ def stack(t: Theme) -> str:
 
 # ---------------------------------------------------------------- footer
 
-WEEKS_FILE = ROOT / "settings" / "weeks.json"
-
-
 # Same sky, walls and lamp light as the banner, so the page ends where it began.
 CITY = {
     "dark": dict(top="#0b1026", mid="#2a1a3a", low="#6b2445", far="#1a1636", wall="#141a36", edge="#2b3564",
@@ -527,7 +530,7 @@ def skyline(t: Theme, base: int, w: int) -> str:
         bw, bh = rnd.uniform(34, 70), rnd.uniform(46, 118)
         far += f"M{x:.0f} {base}V{base - bh:.0f}H{x + bw:.0f}V{base}Z"
         x += bw + rnd.uniform(-6, 8)
-    weeks = json.loads(WEEKS_FILE.read_text())[-52:]
+    weeks = [sum(n for _, n in week) for week in ACTIVITY["weeks"]][-52:]
     peak = max(max(weeks), 1)
     bw = w / len(weeks)
     walls, edges, off, lit = "", "", "", ["", "", ""]
@@ -693,6 +696,254 @@ def spidey(t: Theme) -> str:
 """)
 
 
+# ---------------------------------------------------------------- activity
+
+ACT_W, ACT_H = 1200, 960
+ACT_HUB = (706, 588)          # hub of the web on the panel
+ACT_TILT = .47                # how far the web leans back
+ACT_LOOP = 24.0               # every loop in the panel divides this, so they stay in step
+ACT_TURN = 20.0               # degrees the web swings each way
+ACT_SPOKES = 26               # one spoke every two weeks
+ACT_STEPS = 32
+ACT_WEB = sp.OrbWeb(0, 0, [(404 * math.cos(i * math.tau / 60), 404 * math.sin(i * math.tau / 60)) for i in range(60)],
+                    spokes=ACT_SPOKES, rings=7, inner=104, seed=5)
+ACT_WALK = sp.simulate(ACT_WEB, [(r * math.cos(a), r * math.sin(a)) for r, a in
+                                 [(250, -.4), (330, .9), (190, 2.0), (320, 3.1), (230, 4.4)]])
+BUSY = 10                     # contributions that turn a bead from blue to red
+
+
+def turn_at(sec: float) -> float:
+    return math.radians(ACT_TURN) * math.sin(math.tau * sec / ACT_LOOP)
+
+
+def on_web(r: float, a: float, sec: float) -> tuple[float, float]:
+    """Panel position of a point on the leaning web at a given second."""
+    a += turn_at(sec)
+    return ACT_HUB[0] + r * math.cos(a), ACT_HUB[1] + ACT_TILT * r * math.sin(a)
+
+
+def riding(r: float, a: float, body: str, cls: str = "") -> str:
+    """Something that stands upright on the web and is carried round by it."""
+    pos = ";".join("{:.1f} {:.1f}".format(*on_web(r, a, ACT_LOOP * i / ACT_STEPS)) for i in range(ACT_STEPS + 1))
+    x, y = on_web(r, a, 0)
+    return (f'<g{cls} transform="translate({x:.1f} {y:.1f})"><animateTransform attributeName="transform" type="translate" '
+            f'dur="{ACT_LOOP:.0f}s" repeatCount="indefinite" values="{pos}"/>{body}</g>')
+
+
+def between(attr: str, off: str, on: str, start: float, stop: float, ease: float = .12) -> str:
+    """Loop an attribute that is `on` only from start to stop (seconds)."""
+    keys = [0, start, start + ease, stop, stop + ease, ACT_LOOP]
+    return smil(attr, [off, off, on, on, off, off], ACT_LOOP,
+                f' keyTimes="{";".join(f"{k / ACT_LOOP:.4f}" for k in keys)}"')
+
+
+def bead(size: float, kind: str) -> str:
+    """A glass drop: tinted body, light pooled at the bottom, one hard highlight."""
+    return (f'<circle r="{size:.1f}" fill="url(#{kind})"/>'
+            f'<ellipse cy="{size * .52:.1f}" rx="{size * .55:.1f}" ry="{size * .28:.1f}" fill="#fff" fill-opacity=".28"/>'
+            f'<circle r="{size - .6:.1f}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.1"/>'
+            f'<ellipse cx="{-size * .34:.1f}" cy="{-size * .42:.1f}" rx="{size * .3:.1f}" ry="{size * .19:.1f}" '
+            f'transform="rotate(-32 {-size * .34:.1f} {-size * .42:.1f})" fill="#fff" fill-opacity=".92"/>')
+
+
+def year_web(t: Theme) -> tuple[str, str, list]:
+    """(beads, month names, active days). A spoke position is a week, a ring is a weekday."""
+    weeks = ACTIVITY["weeks"][-53:]
+    peak = max((n for week in weeks for _, n in week), default=0) or 1
+    span = math.tau / (len(weeks) + 1)
+    first = math.radians(132) + span                 # the newest week ends up front left, clear of Spidey
+    drops, months, last = [], "", weeks[0][0][0][5:7]
+    for i, week in enumerate(weeks):
+        a = first + i * span
+        month = week[0][0][5:7]
+        if month != last:
+            last = month
+            months += riding(436, a, f'<text y="6" class="tag" font-size="21" fill="{t.muted}" text-anchor="middle">{ac.pretty(week[0][0])[:3]}</text>')
+        for k, (day, n) in enumerate(week):
+            if n:
+                share = math.sqrt(n / peak)
+                drops.append(dict(day=day, n=n, r=ACT_WEB.radii[min(k, 6)], a=a, size=5 + 14 * share, lift=12 + 172 * share))
+    drops.sort(key=lambda d: d["r"] * math.sin(d["a"]))   # far side first
+    beads = ""
+    for i, d in enumerate(drops):
+        size, lift = d["size"], d["lift"]
+        kind = "hot" if d["n"] >= BUSY else "cool"
+        tint = t.accent if kind == "hot" else t.blue
+        body = (f'<ellipse rx="{size * .9:.1f}" ry="{size * .42:.1f}" fill="{tint}" fill-opacity=".34"/>'
+                f'<g class="rise" style="--d:{.5 + i * .02:.2f}s"><path d="M0 0V{-lift + size:.1f}" stroke="{t.silk_hi}" stroke-width="1.3"/>'
+                f'<g transform="translate(0 {-lift:.1f})"><g class="bob" style="--d:-{i * .73 % 5:.2f}s">{bead(size, kind)}</g></g></g>')
+        beads += riding(d["r"], d["a"], body)
+    return beads, months, drops
+
+
+def web_shots(t: Theme, drops: list, hand: tuple[float, float]) -> str:
+    """Silk fired at the five busiest days in turn; each hit splats and names the day."""
+    top = sorted(drops, key=lambda d: -d["n"])[:5]
+    out = ""
+    for i, d in enumerate(top):
+        fire = 1.2 + i * ACT_LOOP / 5
+        hit = fire + .28
+        x, y = on_web(d["r"], d["a"], hit)
+        y -= d["lift"]
+        # The line whips out with some slack, snaps straight, then dissolves.
+        mx, my = (hand[0] + x) / 2, (hand[1] + y) / 2
+        line = lambda k, slack: (f"M{hand[0]:.0f} {hand[1]:.0f}Q{hand[0] + (mx - hand[0]) * k:.0f} {hand[1] + (my - hand[1]) * k + slack:.0f} "
+                                 f"{hand[0] + (x - hand[0]) * k:.0f} {hand[1] + (y - hand[1]) * k:.0f}")
+        keys = [0, fire, hit, hit + .12, hit + .9, ACT_LOOP]
+        vals = [line(0, 0), line(0, 0), line(1, 46), line(1, -8), line(1, 0), line(1, 0)]
+        key = ";".join(f"{k / ACT_LOOP:.4f}" for k in keys)
+        out += (f'<path class="live" fill="none" stroke="{t.shot}" stroke-width="3" stroke-linecap="round" opacity="0" d="{line(1, 0)}">'
+                + smil("d", vals, ACT_LOOP, f' keyTimes="{key}"')
+                + between("opacity", "0", "1", fire, hit + .75, .05) + "</path>")
+        size = d["size"]
+        splat = "".join(f"M{math.cos(a) * (size + 3):.1f} {math.sin(a) * (size + 3):.1f}L{math.cos(a) * (size + r):.1f} {math.sin(a) * (size + r):.1f}"
+                        for a, r in ((k * math.tau / 10 + .2, 22 if k % 2 else 14) for k in range(10)))
+        rings = " ".join("M" + "L".join(f"{math.cos(k * math.tau / 10 + .2) * (size + r):.1f} {math.sin(k * math.tau / 10 + .2) * (size + r):.1f}"
+                                      for k in range(10)) + "Z" for r in (7, 14))
+        name = f'{ac.pretty(d["day"])}: {d["n"]}'
+        wide = 24 + 12.6 * len(name)
+        side = -1 if x > ACT_HUB[0] + 150 else 1
+        tx = side * (size + 24) - (wide if side < 0 else 0)
+        tag = (f'<rect x="{tx:.0f}" y="-19" width="{wide:.0f}" height="38" rx="19" fill="{t.page}" fill-opacity=".86" stroke="{t.accent}" stroke-width="1.4"/>'
+               f'<text x="{tx + wide / 2:.0f}" y="7" class="mono" style="fill:{t.ink}" font-size="21" text-anchor="middle">{name}</text>')
+        body = f'<g transform="translate(0 {-d["lift"]:.1f})"><path d="{splat}{rings}" fill="none" stroke="{t.shot}" stroke-width="1.7" stroke-linecap="round"/>{tag}</g>'
+        shown = between("opacity", "0", "1", hit, fire + ACT_LOOP / 5 - .5)
+        out += f'<g class="live" opacity="0">{shown}{riding(d["r"], d["a"], body)}</g>'
+        if i == 0:
+            out += f'<g class="still">{riding(d["r"], d["a"], body)}</g>'
+    return out
+
+
+def web_walker(t: Theme) -> str:
+    """The hero's spider, on its own round of this web."""
+    fr, dur = ACT_WALK.frames, ACT_WALK.duration
+    legs = [smil("d", ["M{:.0f} {:.0f}L{:.0f} {:.0f}L{:.0f} {:.0f}".format(*(c for p in f.legs[i] for c in p))
+                       for f in fr], dur) for i in range(8)]
+    timing = f'dur="{dur:.1f}s" repeatCount="indefinite"'
+    f0 = fr[0]
+    return (legs_svg(t, f0.legs, legs, "aw")
+            + f'<g transform="translate({f0.body[0]:.1f} {f0.body[1]:.1f})"><animateTransform attributeName="transform" type="translate" {timing} '
+              f'values="{";".join(f"{f.body[0]:.0f} {f.body[1]:.0f}" for f in fr)}"/>'
+              f'<g transform="rotate({math.degrees(f0.heading):.0f})"><animateTransform attributeName="transform" type="rotate" {timing} '
+              f'values="{";".join(f"{math.degrees(f.heading):.0f}" for f in fr)}"/>{spider_body(t)}</g></g>')
+
+
+GLINT_KEYS = ' keyTimes="0;.45;1"'
+
+
+def language_strand(t: Theme, x0: float, x1: float, y: float) -> str:
+    """Languages share one strand of silk; a glint runs along it."""
+    tones = [t.blue, t.accent, "#8fb0ff", "#ff9aa5", "#ffb45e", t.silk]
+    out, x, tx = "", x0, x0
+    parts = ac.shares(ACTIVITY["languages"])
+    letters = sum(len(name) + 7 for name, _ in parts)       # longer names get more room
+    for (name, pct), tone in zip(parts, tones):
+        width = (x1 - x0) * pct / 100
+        out += f'<rect x="{x:.1f}" y="{y}" width="{width:.1f}" height="14" fill="{tone}"/>'
+        out += (f'<circle cx="{tx + 7:.1f}" cy="{y + 46}" r="6" fill="{tone}"/>'
+                f'<text x="{tx + 22:.1f}" y="{y + 52}" class="sans" font-size="21">{escape(name)} '
+                f'<tspan class="sans-b">{pct:.0f}%</tspan></text>')
+        x, tx = x + width, tx + (x1 - x0) * (len(name) + 7) / letters
+    length = x1 - x0
+    bars, labels = "", ""
+    for piece in re.findall(r"<rect.*?/>|<circle.*?/>|<text.*?</text>", out):
+        if piece.startswith("<rect"):
+            bars += piece
+        else:
+            labels += piece
+    return (f'<clipPath id="strand"><rect x="{x0}" y="{y}" width="{length}" height="14" rx="7"/></clipPath>'
+            f'<g clip-path="url(#strand)">{bars}<rect x="{x0}" y="{y + 2}" width="{length}" height="4" fill="#fff" fill-opacity=".28"/>'
+            f'<rect class="live" x="{x0 - 160}" y="{y}" width="150" height="14" fill="url(#glint)">'
+            f'{smil("x", [f"{x0 - 160}", f"{x1 + 20}", f"{x1 + 20}"], 6, GLINT_KEYS)}</rect></g>{labels}')
+
+
+def activity(t: Theme) -> str:
+    """The year as a leaning web of glass beads, on the same glass as the flagship cards."""
+    w, h = ACT_W, ACT_H
+    dark = t.name == "dark"
+    days = [day for week in ACTIVITY["weeks"] for day in week]
+    now, best = ac.streaks(days)
+    total = sum(n for _, n in days)
+    beads, months, drops = year_web(t)
+    blob = .34 if dark else .2
+    plural = lambda n: f"{n} day" if n == 1 else f"{n} days"
+    stats = ""
+    for i, (value, label) in enumerate([(f'{ACTIVITY["commits"]:,}', "commits"), (f'{ACTIVITY["pull_requests"]:,}', "pull requests"),
+                                        (plural(now), "current streak"), (plural(best), "longest streak")]):
+        x = 48 + i * 206
+        stats += (f'<g class="reveal" style="--d:{.2 + i * .1:.1f}s"><text x="{x}" y="222" class="serif" font-size="44">{value}</text>'
+                  f'<text x="{x}" y="250" class="mono" font-size="21">{label}</text></g>')
+    # His picture is used as it is; only the silk he hangs on moves.
+    ph = 330
+    pw = ph * 520 / 780
+    hx, hy = 924, 34
+    fx, fy = hx + SPIDEY_FOOT[0] * pw, hy + SPIDEY_FOOT[1] * ph
+    hand = (hx + .2 * pw, hy + .97 * ph)
+    b64 = base64.b64encode(SPIDEY_HANG.read_bytes()).decode()
+    line = t.shot
+    hang = (f'<path d="M{fx:.1f} 0V{fy + 4:.1f}" stroke="{line}" stroke-width="2.6"/>'
+            f'<image href="data:image/webp;base64,{b64}" x="{hx}" y="{hy}" width="{pw:.1f}" height="{ph}"/>')
+    turns = ";".join(f"{math.degrees(turn_at(ACT_LOOP * i / ACT_STEPS)):.2f}" for i in range(ACT_STEPS + 1))
+    rings = "".join(f'<path d="{d}" pathLength="1" class="spin" style="--d:{.3 + i * .12:.2f}s"/>' for i, d in enumerate(ACT_WEB.rings_d()))
+    # Spider-sense: a pulse leaves the hub each time silk lands.
+    pulses = "".join(f'<circle class="live" r="20" fill="none" stroke="{t.accent}" stroke-width="3" opacity="0">'
+                     f'<animate attributeName="r" values="20;400" dur="4.8s" begin="{b}s" repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keySplines=".2 .6 .4 1"/>'
+                     f'<animate attributeName="opacity" values=".7;0" dur="4.8s" begin="{b}s" repeatCount="indefinite"/></circle>' for b in (1.48, 1.78))
+    lens = lambda name, c, deep: (f'<radialGradient id="{name}" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".95"/>'
+                                  f'<stop offset=".3" stop-color="{c}" stop-opacity=".72"/><stop offset=".72" stop-color="{c}" stop-opacity=".9"/>'
+                                  f'<stop offset="1" stop-color="{deep}"/></radialGradient>')
+    extra = """
+.rise { animation: rise 1.1s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d, 0s); }
+@keyframes rise { from { transform: scaleY(0); opacity: 0; } }
+.bob { animation: bob 5s ease-in-out infinite alternate; animation-delay: var(--d, 0s); }
+@keyframes bob { from { transform: translateY(-3px); } to { transform: translateY(3px); } }
+"""
+    extra += f".tag {{ font-family: {MONO}, {FALLBACK_MONO}; paint-order: stroke; stroke: {t.page}; stroke-opacity: .7; stroke-width: 5px; }}\n"
+    rim = ("#ffffff", .42, "#ffffff", .06) if dark else ("#cfcbc2", 1, t.border, 1)
+    return finish(f"""{svg_open(w, h)}
+{style(t, extra)}
+<defs>
+  <filter id="soft" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="60"/></filter>
+  <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{rim[0]}" stop-opacity="{rim[1]}"/><stop offset="1" stop-color="{rim[2]}" stop-opacity="{rim[3]}"/></linearGradient>
+  <linearGradient id="glint"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  {lens("hot", t.accent, "#7d0c19")}{lens("cool", t.blue, "#16307a")}
+  <clipPath id="pane"><rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="22"/></clipPath>
+</defs>
+<g clip-path="url(#pane)">
+  <circle class="drift" cx="300" cy="640" r="190" fill="{t.blue}" fill-opacity="{blob}" filter="url(#soft)"/>
+  <circle class="drift" style="--d:-6s" cx="800" cy="600" r="210" fill="{t.accent}" fill-opacity="{blob}" filter="url(#soft)"/>
+  <circle class="drift" style="--d:-11s" cx="1090" cy="90" r="150" fill="{t.blue}" fill-opacity="{blob}" filter="url(#soft)"/>
+</g>
+<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="22" fill="#fff" fill-opacity="{.05 if dark else .5}"/>
+<rect x="1.5" y="1.5" width="{w - 3}" height="{h - 3}" rx="21.5" fill="none" stroke="url(#rim)" stroke-width="1.6"/>
+<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="22" fill="none" stroke="{t.accent}" stroke-width="2" stroke-linecap="round" pathLength="1000" class="edge"/>
+<g class="reveal">
+  <text x="44" y="132" class="serif" font-size="116" letter-spacing="-2">{total:,}</text>
+  <text x="{60 + 41 * len(f'{total:,}')}" y="130" class="sans" font-size="27">contributions in the last year</text>
+</g>
+{stats}
+<g transform="translate({ACT_HUB[0]} {ACT_HUB[1]}) scale(1 {ACT_TILT})">
+  {pulses}
+  <g><animateTransform attributeName="transform" type="rotate" dur="{ACT_LOOP:.0f}s" repeatCount="indefinite" values="{turns}"/>
+    <g fill="none" stroke="{t.silk_hi}" stroke-opacity=".8" stroke-width="1.8"><path d="{ACT_WEB.spokes_d()}" pathLength="1" class="spin"/>{rings}</g>
+    {web_walker(t)}
+  </g>
+</g>
+{months}
+{beads}
+<g clip-path="url(#pane)">
+  <g class="live">{sway(fx, 1.6, 6)}{hang}</g><g class="still">{hang}</g>
+</g>
+{web_shots(t, drops, hand)}
+<g class="reveal">
+  <g transform="translate(58 330)">{bead(10, "cool")}</g><text x="80" y="336" class="mono" font-size="21">1 to {BUSY - 1} in a day</text>
+  <g transform="translate(58 366)">{bead(10, "hot")}</g><text x="80" y="372" class="mono" font-size="21">{BUSY} or more</text>
+</g>
+{language_strand(t, 48, w - 48, 868)}
+</svg>
+""")
+
+
 HEADERS = {
     "h-work": ("Selected work", "eight repos, eight legs"),
     "h-stack": ("Toolbox", "what it all hangs on"),
@@ -706,16 +957,16 @@ def frozen(svg: str) -> str:
     return svg.replace("</style>", ".live{display:none!important}.still{display:inline!important}*{animation:none!important}\n</style>", 1)
 
 
-def main(footer_only: bool = False) -> None:
-    """footer_only is what the daily Action uses to refresh the skyline."""
+def main(daily_only: bool = False) -> None:
+    """daily_only is what the daily Action uses to refresh the web and the skyline."""
     count = 0
     for t in (DARK, LIGHT):
         out = OUT / t.name
         out.mkdir(parents=True, exist_ok=True)
-        if footer_only:
-            files = {"footer": footer(t)}
+        if daily_only:
+            files = {"activity": activity(t), "footer": footer(t)}
         else:
-            files = {"hero": hero(t), "spidey": spidey(t), "stack": stack(t), "footer": footer(t)}
+            files = {"hero": hero(t), "spidey": spidey(t), "stack": stack(t), "activity": activity(t), "footer": footer(t)}
             for slug, (title, note) in HEADERS.items():
                 files[slug] = header(t, title, note)
             for i, p in enumerate(FEATURED, 1):
@@ -730,4 +981,4 @@ def main(footer_only: bool = False) -> None:
 
 
 if __name__ == "__main__":
-    main("--footer" in sys.argv)
+    main("--daily" in sys.argv)
