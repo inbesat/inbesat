@@ -71,11 +71,11 @@ class Theme:
 
 
 DARK = Theme("dark", ink="#eceae4", muted="#b0aea6", faint="#8f8d86", line="#30363d",
-             surface="#151b23", border="#2b313a", accent="#ff6a33", accent_text="#ff7d4d",
-             blue="#6f8fb8", page="#0d1117", silk="#4d5663", wall="#1f2733")
+             surface="#151b23", border="#2b313a", accent="#f25a6a", accent_text="#ff8a96",
+             blue="#3b6ee0", page="#0d1117", silk="#4d5663", wall="#1f2733")
 LIGHT = Theme("light", ink="#1d1c1a", muted="#4f4d48", faint="#66645e", line="#d6d3cb",
-              surface="#fbfaf7", border="#e2dfd7", accent="#e8541c", accent_text="#b93c0c",
-              blue="#8aa4c8", page="#ffffff", silk="#b3b1ab", wall="#dcdad3")
+              surface="#fbfaf7", border="#e2dfd7", accent="#c9182b", accent_text="#a31424",
+              blue="#2f55b8", page="#ffffff", silk="#b3b1ab", wall="#dcdad3")
 
 SERIF = "'Instrument Serif'"
 SERIF_I = "'Instrument Serif Italic'"
