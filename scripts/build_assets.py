@@ -189,9 +189,9 @@ ACTIVITY = json.loads(ac.FILE.read_text(encoding="utf-8"))
 WEB_REPOS = [
     ("jarvis", "Jul 17", 176, -112, "end"),
     ("safesphere", "Aug 08", 196, -58, "start"),
-    ("resume-scanner", "Aug 28", 128, -14, "start"),
-    ("reposplice", "Aug 29", 212, 24, "start"),
-    ("forge", "Aug 30", 130, 66, "start"),
+    ("resume-scanner", "Aug 28", 117, -14, "start"),
+    ("reposplice", "Aug 29", 180, 24, "start"),
+    ("forge", "Aug 30", 138, 70, "end"),
     ("ultron", "Aug 30", 214, 104, "start"),
     ("waddlebyte", "Oct 25", 142, 152, "end"),
     ("arbitrageiq", "Oct 26", 190, 196, "end"),
@@ -312,38 +312,79 @@ def walking_spider(t: Theme) -> str:
             f'<g class="still">{legs_svg(t, f0.legs, None, "st")}{still}</g>')
 
 
+def during(attr: str, off: str, on: str, a: float, b: float) -> str:
+    """Loop with the walk; `on` only between seconds a and b."""
+    keys = [0, a, a + .25, b, b + .5, WALK.duration]
+    return smil(attr, [off, off, on, on, off, off], WALK.duration,
+                f' keyTimes="{";".join(f"{k / WALK.duration:.4f}" for k in keys)}"')
+
+
 def web_nodes(t: Theme) -> tuple[str, str]:
-    """Repo knots and their labels; each lights up while the spider is on it."""
+    """Repo beads and their labels. While the spider is on one it glows, the web
+    ripples from it and the label turns to glass."""
     dots, labels = "", ""
     dur = WALK.duration
-    for (name, date, _, _, side), (x, y), (t0, t1) in zip(WEB_REPOS, HERO_STOPS, WALK.visits):
-        a, b = max(t0 - .25, 0.01) / dur, (t1 + .5) / dur
-        keys = f'0;{a:.4f};{min(a + .008, b):.4f};{b:.4f};{b + .02:.4f};1'
-        glow = f' keyTimes="{keys}"'
-        lit = lambda off, on: smil("fill", [off, off, on, on, off, off], dur, glow)
-        dx = 54 if side == "start" else -54
-        dots += (f'<circle cx="{x:.1f}" cy="{y:.1f}" r="15" fill="{t.accent}" fill-opacity="0">'
-                 f'{smil("fill-opacity", ["0", "0", ".32", ".32", "0", "0"], dur, glow)}</circle>'
-                 f'<circle cx="{x:.1f}" cy="{y:.1f}" r="6.5" fill="{t.page}" stroke="{t.accent}" stroke-width="3"/>')
-        labels += (f'<text x="{x + dx / 54 * 17:.1f}" y="{y - 24:.1f}" class="tag" font-size="18" text-anchor="{side}">'
-                   f'<tspan fill="{t.ink}">{escape(name)}{lit(t.ink, t.accent_text)}</tspan>'
-                   f'<tspan x="{x + dx / 54 * 17:.1f}" dy="20" font-size="15" fill="{t.muted}">{date}</tspan></text>')
+    for i, ((name, date, _, _, side), (x, y), (t0, t1)) in enumerate(zip(WEB_REPOS, HERO_STOPS, WALK.visits)):
+        a, b = max(t0 - .25, .05), min(t1 + .5, dur - .6)
+        kind, tint = (("hot", t.accent), ("cool", t.blue))[i % 2]
+        for wait, reach in ((0, 170), (.35, 120)):
+            start = (a + wait) / dur
+            stop = min(start + 2.2 / dur, .999)
+            keys = f'keyTimes="0;{start:.4f};{start + .001:.4f};{stop:.4f};1"'
+            dots += (f'<circle class="live" cx="{x:.1f}" cy="{y:.1f}" r="12" fill="none" stroke="{tint}" stroke-width="2.4" opacity="0">'
+                     f'{smil("r", ["12", "12", "12", str(reach), str(reach)], dur, " " + keys)}'
+                     f'{smil("opacity", ["0", "0", ".85", "0", "0"], dur, " " + keys)}</circle>')
+        dots += (f'<circle cx="{x:.1f}" cy="{y:.1f}" r="34" fill="url(#{kind}glow)" opacity=".5">{during("opacity", ".5", "1", a, b)}'
+                 f'{during("r", "30", "58", a, b)}</circle><g transform="translate({x:.1f} {y:.1f})">{bead(11, kind)}</g>')
+        wide = 12.6 * max(len(name), len(date) * .81) + 22
+        left = x + 17 if side == "start" else x - 17 - wide
+        tx = left + 11 if side == "start" else left + wide - 11
+        box = f'x="{left:.1f}" y="{y - 47:.1f}" width="{wide:.1f}" height="56" rx="15"'
+        labels += (f'<rect {box} fill="{t.page}" fill-opacity=".74"/>'
+                   f'<g class="live" opacity="0">{during("opacity", "0", "1", a, b)}<rect {box} fill="{tint}" fill-opacity=".34"/>'
+                   f'<rect {box} fill="url(#cap)" fill-opacity=".6"/><rect {box} fill="none" stroke="{tint}" stroke-width="1.6"/>'
+                   f'<rect {box} fill="none" stroke="url(#rim)" stroke-width="1.6"/></g>'
+                   f'<text x="{tx:.1f}" y="{y - 22:.1f}" class="mono" style="fill:{t.ink}" font-size="21" text-anchor="{side}">{escape(name)}</text>'
+                   f'<text x="{tx:.1f}" y="{y - 1:.1f}" class="mono" style="fill:{t.muted}" font-size="17" text-anchor="{side}">{date}</text>')
     return dots, labels
+
+
+def dew(t: Theme, count: int) -> str:
+    """Drops caught where the spiral sags, twinkling out of step."""
+    rnd = random.Random(21)
+    out = ""
+    for p, m, q in rnd.sample(HERO_WEB.ring_segments, count):
+        x, y = (p[0] + 2 * m[0] + q[0]) / 4, (p[1] + 2 * m[1] + q[1]) / 4
+        r = rnd.uniform(1.6, 3.1)
+        out += (f'<g class="dew" style="--d:-{rnd.uniform(0, 5):.1f}s"><circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="{t.silk_hi}"/>'
+                f'<circle cx="{x - r * .3:.1f}" cy="{y - r * .3:.1f}" r="{r * .45:.1f}" fill="#fff"/></g>')
+    return out
 
 
 def hero(t: Theme) -> str:
     rings = "".join(f'<path d="{d}" pathLength="1" class="spin" style="--d:{.5 + i * .09:.2f}s"/>'
                     for i, d in enumerate(HERO_WEB.rings_d()))
+    glints = "".join(f'<path d="{d}" pathLength="1" class="glint" style="--d:-{i * 1.9:.1f}s"/>'
+                     for i, d in enumerate(HERO_WEB.rings_d()) if i % 3 == 1)
     dots, labels = web_nodes(t)
-    extra = f"""
-.tag {{ font-family: {MONO}, {FALLBACK_MONO}; paint-order: stroke; stroke: {t.page}; stroke-width: 7px; stroke-linejoin: round; }}
+    glow = .5 if t.name == "dark" else .2
+    extra = CARD_MOTION + """
+.dew { animation: dew 5s ease-in-out infinite; animation-delay: var(--d, 0s); }
+@keyframes dew { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
 """
+    light = lambda name, c, o: (f'<radialGradient id="{name}"><stop offset="0" stop-color="{c}" stop-opacity="{o}"/>'
+                                f'<stop offset=".5" stop-color="{c}" stop-opacity="{o * .36:.2f}"/><stop offset="1" stop-color="{c}" stop-opacity="0"/></radialGradient>')
     return finish(f"""{svg_open(HERO_W, HERO_H)}
 {style(t, extra)}
-<g fill="none" stroke="{t.silk}" stroke-linecap="round">
-  <path d="{HERO_WEB.spokes_d()}" stroke-width="1.3" pathLength="1" class="spin"/>
-  <g stroke-width="1.15">{rings}</g>
+<defs>{glass_defs()}{bead_defs(t)}{light("redlight", t.accent, glow)}{light("bluelight", t.blue, glow * 1.2)}{light("hotglow", t.accent, .8)}{light("coolglow", t.blue, .9)}</defs>
+<ellipse class="drift" cx="790" cy="226" rx="300" ry="206" fill="url(#bluelight)"/>
+<ellipse class="drift" style="--d:-8s" cx="890" cy="424" rx="264" ry="208" fill="url(#redlight)"/>
+<g fill="none" stroke="{t.silk_hi}" stroke-opacity=".72" stroke-linecap="round">
+  <path d="{HERO_WEB.spokes_d()}" stroke-width="1.5" pathLength="1" class="spin"/>
+  <g stroke-width="1.3">{rings}</g>
 </g>
+<g fill="none" stroke="{t.shot}" stroke-width="1.9" stroke-linecap="round"><path d="{HERO_WEB.spokes_d()}" pathLength="1" class="glint"/>{glints}</g>
+{dew(t, 46)}
 {dots}
 {walking_spider(t)}
 <g class="reveal" style="--d:.3s">{labels}</g>
@@ -380,7 +421,7 @@ def header(t: Theme, title: str, note: str) -> str:
 {style(t)}
 <text x="0" y="64" class="serif reveal" font-size="58" letter-spacing="-0.5">{escape(title)}</text>
 <text x="{w - 150}" y="62" class="mono reveal" style="--d:.2s" font-size="19" text-anchor="end">{escape(note)}</text>
-<g fill="none" stroke="{t.silk}" stroke-width="1.5">
+<g fill="none" stroke="{t.silk_hi}" stroke-opacity=".8" stroke-width="1.5">
   <path d="{sp.corner_web(w, 0, 118, 88, 182, 6, 5, len(title))}" pathLength="1" class="spin"/>
   {twang(w, 94, 14, 6 + len(title) % 4)}
 </g>
@@ -830,6 +871,13 @@ def between(attr: str, off: str, on: str, start: float, stop: float, ease: float
                 f' keyTimes="{";".join(f"{k / ACT_LOOP:.4f}" for k in keys)}"')
 
 
+def bead_defs(t: Theme) -> str:
+    lens = lambda name, c, deep: (f'<radialGradient id="{name}" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".95"/>'
+                                  f'<stop offset=".3" stop-color="{c}" stop-opacity=".72"/><stop offset=".72" stop-color="{c}" stop-opacity=".9"/>'
+                                  f'<stop offset="1" stop-color="{deep}"/></radialGradient>')
+    return lens("hot", t.accent, "#7d0c19") + lens("cool", t.blue, "#16307a")
+
+
 def bead(size: float, kind: str) -> str:
     """A glass drop: tinted body, light pooled at the bottom, one hard highlight."""
     return (f'<circle r="{size:.1f}" fill="url(#{kind})"/>'
@@ -982,9 +1030,6 @@ def activity(t: Theme) -> str:
     pulses = "".join(f'<circle class="live" r="20" fill="none" stroke="{t.accent}" stroke-width="3" opacity="0">'
                      f'<animate attributeName="r" values="20;400" dur="4.8s" begin="{b}s" repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keySplines=".2 .6 .4 1"/>'
                      f'<animate attributeName="opacity" values=".7;0" dur="4.8s" begin="{b}s" repeatCount="indefinite"/></circle>' for b in (1.48, 1.78))
-    lens = lambda name, c, deep: (f'<radialGradient id="{name}" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".95"/>'
-                                  f'<stop offset=".3" stop-color="{c}" stop-opacity=".72"/><stop offset=".72" stop-color="{c}" stop-opacity=".9"/>'
-                                  f'<stop offset="1" stop-color="{deep}"/></radialGradient>')
     extra = """
 .rise { animation: rise 1.1s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--d, 0s); }
 @keyframes rise { from { transform: scaleY(0); opacity: 0; } }
@@ -999,7 +1044,7 @@ def activity(t: Theme) -> str:
   <filter id="soft" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="60"/></filter>
   <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{rim[0]}" stop-opacity="{rim[1]}"/><stop offset="1" stop-color="{rim[2]}" stop-opacity="{rim[3]}"/></linearGradient>
   <linearGradient id="glint"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-  {lens("hot", t.accent, "#7d0c19")}{lens("cool", t.blue, "#16307a")}
+  {bead_defs(t)}
   <clipPath id="pane"><rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="22"/></clipPath>
 </defs>
 <g clip-path="url(#pane)">
