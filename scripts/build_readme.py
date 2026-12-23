@@ -14,16 +14,16 @@ def ext(dark, light, alt, attrs=""):
             f'<img src="{light}" alt="{alt}"{attrs}/></picture>')
 feat="\n\n".join(f'<a href="{R}{p["repo"]}">{pic(f"featured-{i}", p["name"]+": "+p["desc"])}</a>' for i,p in enumerate(b.FEATURED,1))
 def card(i, c):
-    img = pic(f"card-{i}", c[0]+": "+c[4], "49%")
+    img = pic(f"card-{i}", c[0]+": "+c[4], "50%")
     return f'<a href="{c[1] if c[1].startswith("http") else R + c[1]}">{img}</a>' if c[1] else img   # no repo name = private, so no link
 cards=[card(i,c) for i,c in enumerate(b.COMPACT,1)]
-rows="\n".join(" ".join(cards[i:i+2]) for i in range(0,len(cards),2))
-sd="bg_color=00000000&title_color=f25a6a&text_color=b0aea6&icon_color=f25a6a&border_color=30363d&ring_color=6f8fb8"
+rows="<br/>\n".join("".join(cards[i:i+2]) for i in range(0,len(cards),2))
+sd="bg_color=00000000&title_color=f0364a&text_color=b0aea6&icon_color=f0364a&border_color=30363d&ring_color=6f8fb8"
 sl="bg_color=00000000&title_color=c9182b&text_color=4f4d48&icon_color=c9182b&border_color=d6d3cb&ring_color=2649a7"
 st="https://github-readme-stats.vercel.app/api?username=inbesat&show_icons=true&count_private=true&hide_rank=true&custom_title=Inbesat%27s%20GitHub%20Stats&"
 tl="https://github-readme-stats.vercel.app/api/top-langs/?username=inbesat&layout=compact&langs_count=6&"
-kd="background=00000000&border=30363d&ring=f25a6a&fire=f25a6a&currStreakNum=eceae4&sideNums=eceae4&currStreakLabel=8aa8f2&sideLabels=b0aea6&dates=8f8d86&stroke=30363d"
-kl="background=00000000&border=d6d3cb&ring=d0212f&fire=d0212f&currStreakNum=1d1c1a&sideNums=1d1c1a&currStreakLabel=1c3b8f&sideLabels=4f4d48&dates=66645e&stroke=d6d3cb"
+kd="background=00000000&border=30363d&ring=f0364a&fire=f0364a&currStreakNum=eceae4&sideNums=eceae4&currStreakLabel=8aa8f2&sideLabels=b0aea6&dates=8f8d86&stroke=30363d"
+kl="background=00000000&border=d6d3cb&ring=c9182b&fire=c9182b&currStreakNum=1d1c1a&sideNums=1d1c1a&currStreakLabel=1c3b8f&sideLabels=4f4d48&dates=66645e&stroke=d6d3cb"
 sk="https://streak-stats.demolab.com?user=inbesat&"
 def banner(alt):
     still="(prefers-reduced-motion: reduce)"; dark="(prefers-color-scheme: dark)"

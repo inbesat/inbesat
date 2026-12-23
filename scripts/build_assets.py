@@ -18,8 +18,9 @@ Design decisions (one line each):
   the images down.
 - IBM Plex Mono only for small factual metadata (repo paths, dates), never as
   decoration.
-- One accent (vermilion) marks what is live: the spider, the knots in the web,
-  the italic phrase.
+- Suit red marks what is live: the spider, the knots in the web, the italic
+  phrase. Suit blue only supports it. Amber belongs to lit windows, in the
+  banner and in the footer city.
 - Motif: an orb web. In the hero it holds the eight real repos, tied to the
   headline; every section hangs off the same silk. The spider, the web-slinger
   in the banner and the Spidey strip (scripts/scene, scripts/spider.py) are
@@ -35,6 +36,7 @@ import base64
 import io
 import json
 import math
+import random
 import re
 import sys
 from dataclasses import dataclass
@@ -67,15 +69,14 @@ class Theme:
     blue: str
     page: str
     silk: str
-    wall: str
 
 
 DARK = Theme("dark", ink="#eceae4", muted="#b0aea6", faint="#8f8d86", line="#30363d",
-             surface="#151b23", border="#2b313a", accent="#f25a6a", accent_text="#ff8a96",
-             blue="#3b6ee0", page="#0d1117", silk="#4d5663", wall="#1f2733")
+             surface="#151b23", border="#2b313a", accent="#f0364a", accent_text="#ff6b7a",
+             blue="#3b6ee0", page="#0d1117", silk="#4d5663")
 LIGHT = Theme("light", ink="#1d1c1a", muted="#4f4d48", faint="#66645e", line="#d6d3cb",
               surface="#fbfaf7", border="#e2dfd7", accent="#c9182b", accent_text="#a31424",
-              blue="#2f55b8", page="#ffffff", silk="#b3b1ab", wall="#dcdad3")
+              blue="#2f55b8", page="#ffffff", silk="#b3b1ab")
 
 SERIF = "'Instrument Serif'"
 SERIF_I = "'Instrument Serif Italic'"
@@ -155,7 +156,7 @@ def finish(svg: str) -> str:
 # ---------------------------------------------------------------- logos
 
 # SQLite ships as a wordmark; crop to the feather icon so it reads at tile size.
-VIEWBOX_CROP = {"sqlite": "0 0 200 228"}
+VIEWBOX_CROP = {"sqlite": "0 0 212 228"}
 
 
 def logo(key: str, theme: Theme, x: float, y: float, size: float) -> str:
@@ -261,15 +262,15 @@ def spider_body(t: Theme) -> str:
 def legs_svg(t: Theme, legs: list, animate: list[str] | None, uid: str) -> str:
     """Each leg is one path drawn twice: full length thin, then the femur thick.
 
-    Bone lengths never change, so a fixed dash covers exactly the femur.
+    pathLength makes the dash a share of the leg, so it always ends at the knee.
     """
     defs, uses = "", ""
     for i, (hip, knee, foot) in enumerate(legs):
         d = "M{:.1f} {:.1f}L{:.1f} {:.1f}L{:.1f} {:.1f}".format(*hip, *knee, *foot)
-        defs += f'<path id="{uid}{i}" d="{d}">{animate[i] if animate else ""}</path>'
+        defs += f'<path id="{uid}{i}" d="{d}" pathLength="100">{animate[i] if animate else ""}</path>'
         uses += (f'<use href="#{uid}{i}" stroke="{t.page}" stroke-width="7" stroke-opacity=".75"/>'
                  f'<use href="#{uid}{i}" stroke="{t.ink}" stroke-width="2.8"/>'
-                 f'<use href="#{uid}{i}" stroke="{t.ink}" stroke-width="5" stroke-dasharray="{sp.FEMUR:.0f} 300"/>')
+                 f'<use href="#{uid}{i}" stroke="{t.ink}" stroke-width="5" stroke-dasharray="{100 * sp.KNEE:.0f} 300"/>')
     return (f'<defs>{defs}</defs><g fill="none" stroke-linecap="round" stroke-linejoin="round">{uses}</g>')
 
 
@@ -444,14 +445,15 @@ def featured(t: Theme, idx: int, p: dict) -> str:
 # ---------------------------------------------------------------- compact cards
 
 def compact(t: Theme, idx: int, name: str, repo: str, logo_key: str, lang: str, desc: str) -> str:
-    w, h = 600, 272
+    w, h = 592, 272
     lines = wrap(desc, 46)[:3]
     desc_svg = "".join(
         f'<text x="36" y="{118 + i * 29}" class="sans" font-size="20">{escape(line)}</text>'
         for i, line in enumerate(lines)
     )
-    return finish(f"""{svg_open(w, h)}
+    return finish(f"""{svg_open(w + 8, h + 14)}
 {style(t)}
+<g transform="translate({0 if idx % 2 else 8} 0)">
 <rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="16" fill="{t.surface}" stroke="{t.border}" stroke-width="1.5" />
 <rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="16" fill="none" stroke="{t.accent}" stroke-width="2" stroke-linecap="round" pathLength="1000" class="edge" style="--d:-{idx * 1.5}s" />
 <path d="{sp.corner_web(w - 1, 1, 104 + idx % 3 * 14, 92, 178, 5, 5, idx + 20)}" fill="none" stroke="{t.silk}" stroke-width="1.3" pathLength="1" class="spin" style="--d:{0.1 * idx:.1f}s"/>
@@ -463,6 +465,7 @@ def compact(t: Theme, idx: int, name: str, repo: str, logo_key: str, lang: str, 
 <text x="70" y="240" class="mono" font-size="16">{escape(lang)}</text>
 <text x="{w - 36}" y="240" class="mono" font-size="16" text-anchor="end">{escape(repo.removeprefix("https://").rstrip("/") if repo.startswith("http") else "inbesat/" + repo if repo else "private repo")}</text>
 </g>
+</g>
 </svg>
 """)
 
@@ -472,7 +475,7 @@ def compact(t: Theme, idx: int, name: str, repo: str, logo_key: str, lang: str, 
 def stack(t: Theme) -> str:
     """Each group is a slack thread between two pins; the logos hang from it."""
     w, h = 1200, 262
-    slot, gap = 108, 60
+    slot, gap = 114, 60
     parts, x, n = [], 0, 0
     drops = [62, 86, 70, 94, 66, 82, 74, 92, 64, 84]
     for label, items in STACK:
@@ -503,22 +506,47 @@ def stack(t: Theme) -> str:
 WEEKS_FILE = ROOT / "settings" / "weeks.json"
 
 
+# Same sky, walls and lamp light as the banner, so the page ends where it began.
+CITY = {
+    "dark": dict(top="#0b1026", mid="#2a1a3a", low="#6b2445", far="#1a1636", wall="#141a36", edge="#2b3564",
+                 lit="#ffb45e", off="#0a0e20", moon="#f7ead0", line="#f6f0e2"),
+    "light": dict(top="#8fc0ea", mid="#c5cfe0", low="#ffd9b8", far="#b9c3dc", wall="#7787b0", edge="#94a2c6",
+                  lit="#fff3d6", off="#5f6e98", moon="#fffdf2", line="#1d1c1a"),
+}
+
+
 def skyline(t: Theme, base: int, w: int) -> str:
-    """One building per week of the last year; height is that week's contributions."""
+    """One building per week of the last year; height is that week's contributions.
+
+    The pale row behind it is scenery. Lit windows flicker in three slow groups.
+    """
+    c = CITY[t.name]
+    rnd = random.Random(4)
+    far, x = "", -10.0
+    while x < w:
+        bw, bh = rnd.uniform(34, 70), rnd.uniform(46, 118)
+        far += f"M{x:.0f} {base}V{base - bh:.0f}H{x + bw:.0f}V{base}Z"
+        x += bw + rnd.uniform(-6, 8)
     weeks = json.loads(WEEKS_FILE.read_text())[-52:]
     peak = max(max(weeks), 1)
     bw = w / len(weeks)
-    walls, windows = "", ""
+    walls, edges, off, lit = "", "", "", ["", "", ""]
     for i, count in enumerate(weeks):
-        height = 12 + 128 * math.sqrt(count / peak)
-        x = i * bw
-        walls += f"M{x:.1f} {base}V{base - height:.1f}H{x + bw - 2:.1f}V{base}Z"
-        for row in range(int((height - 14) // 13)):
+        height = 14 + 150 * math.sqrt(count / peak)
+        x, top = i * bw, base - height
+        walls += f"M{x:.1f} {base}V{top:.1f}H{x + bw:.1f}V{base}Z"
+        edges += f"M{x + .6:.1f} {base}V{top + .6:.1f}H{x + bw:.1f}"
+        for row in range(int((height - 10) // 13)):
             for col in range(2):
-                if (i * 7 + row * 5 + col * 3) % 4:
-                    windows += f"M{x + 5 + col * 8:.1f} {base - height + 9 + row * 13:.1f}h4v5h-4z"
-    return (f'<path d="{walls}" fill="{t.wall}"/>'
-            f'<path d="{windows}" fill="{t.accent}" fill-opacity="{.8 if t.name == "dark" else .65}"/>')
+                pane = f"M{x + 5.5 + col * 8:.1f} {top + 9 + row * 13:.1f}h4.5v6h-4.5z"
+                if rnd.random() < .5:
+                    lit[rnd.randrange(3)] += pane
+                else:
+                    off += pane
+    glow = "".join(f'<path d="{d}" fill="{c["lit"]}" class="lamp" style="--d:-{k * 2.3:.1f}s"/>' for k, d in enumerate(lit))
+    return (f'<path d="{far}" fill="{c["far"]}"/><path d="{walls}" fill="{c["wall"]}"/>'
+            f'<path d="{edges}" fill="none" stroke="{c["edge"]}" stroke-width="1.2"/>'
+            f'<path d="{off}" fill="{c["off"]}"/>{glow}')
 
 
 SPIDEY_SWING = ROOT / "scripts" / "scene" / "spidey-swing.webp"
@@ -545,22 +573,34 @@ def swinging_spidey(t: Theme, w: int) -> str:
     defs = (f'<defs><image id="spidey" x="{-pw * SPIDEY_HAND[0]:.1f}" y="{-ph * SPIDEY_HAND[1]:.1f}" width="{pw:.1f}" height="{ph}" '
             f'href="data:image/webp;base64,{b64}"/></defs>')
     discrete = ' calcMode="discrete"'
-    return (f'{defs}<g class="live"><path fill="none" stroke="{t.ink}" stroke-width="1.6" d="{line[0]}">'
+    return (f'{defs}<g class="live"><path fill="none" stroke="{CITY[t.name]['line']}" stroke-width="1.6" d="{line[0]}">'
             f'{smil("d", line, dur)}{smil("opacity", seen, dur, discrete)}</path>'
             f'<g><animateTransform attributeName="transform" type="translate" {timing} values="{pos}"/>'
             f'<g><animateTransform attributeName="transform" type="rotate" {timing} values="{rot}"/><use href="#spidey"/></g></g></g>'
-            f'<g class="still"><path d="M760 0V100" stroke="{t.ink}" stroke-width="1.6"/><use href="#spidey" x="760" y="100"/></g>')
+            f'<g class="still"><path d="M760 0V100" stroke="{CITY[t.name]['line']}" stroke-width="1.6"/><use href="#spidey" x="760" y="100"/></g>')
 
 
 def footer(t: Theme) -> str:
-    w, h, base = 1200, 370, 300
+    w, h, base = 1200, 420, 340
+    c = CITY[t.name]
+    extra = """
+.lamp { animation: lamp 7s ease-in-out infinite; animation-delay: var(--d, 0s); }
+@keyframes lamp { 0%, 70%, 100% { opacity: 1; } 82% { opacity: .45; } }
+"""
     return finish(f"""{svg_open(w, h)}
-{style(t)}
-{skyline(t, base, w)}
-<line x1="0" y1="{base}" x2="{w}" y2="{base}" stroke="{t.silk}" stroke-width="1.5" />
-{swinging_spidey(t, w)}
-<text x="0" y="354" class="serif" font-size="42">Thanks for swinging by.</text>
-<text x="{w - 2}" y="350" class="mono" font-size="17" text-anchor="end">one building per week, height = contributions</text>
+{style(t, extra)}
+<defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{c['top']}"/><stop offset=".55" stop-color="{c['mid']}"/><stop offset="1" stop-color="{c['low']}"/></linearGradient>
+  <clipPath id="city"><rect width="{w}" height="{base}" rx="20"/></clipPath>
+</defs>
+<g clip-path="url(#city)">
+  <rect width="{w}" height="{base}" fill="url(#sky)"/>
+  <circle cx="196" cy="98" r="46" fill="{c['moon']}"/>
+  {skyline(t, base, w)}
+  {swinging_spidey(t, w)}
+</g>
+<text x="0" y="398" class="serif" font-size="46">Thanks for swinging by.</text>
+<text x="{w - 2}" y="394" class="mono" font-size="18" text-anchor="end">one building per week, height = contributions</text>
 </svg>
 """)
 
@@ -637,11 +677,11 @@ def spidey(t: Theme) -> str:
     <rect width="716" height="{h}" fill="{red}"/>
     <path d="{sp.corner_web(0, 0, 430, 6, 84, 8, 7, 3)}" fill="none" stroke="{ink}" stroke-opacity=".20" stroke-width="2" pathLength="1" class="spin"/>
     {halftone(692, 14, 5, 18, -15, 16, 4.2, .9, deep, .85)}
-    <text x="101" y="65" class="mono" style="fill:{cream}" font-size="14.5" letter-spacing="2.6">SPIDER-SENSE</text>
-    <text x="598" y="65" class="mono" style="fill:{cream}" fill-opacity=".72" font-size="12.5" letter-spacing="1.3" text-anchor="end">AMAZING FANTASY #15 · 1962</text>
+    <text x="101" y="65" class="mono" style="fill:{cream}" font-size="18" letter-spacing="2.4">SPIDER-SENSE</text>
+    <text x="598" y="65" class="mono" style="fill:{cream}" fill-opacity=".85" font-size="15.5" letter-spacing=".8" text-anchor="end">AMAZING FANTASY #15 · 1962</text>
     <text x="53" y="152" class="serif-i" style="fill:{cream}" font-size="62">With great power comes</text>
     <text x="53" y="212" class="serif-i" style="fill:{cream}" font-size="62">great responsibility.</text>
-    <text x="56" y="254" class="mono" style="fill:{cream}" fill-opacity=".86" font-size="15">— Uncle Ben</text>
+    <text x="56" y="254" class="mono" style="fill:{cream}" fill-opacity=".92" font-size="19">Uncle Ben</text>
   </g>
   <path d="M716 0L624 {h}" stroke="{ink}" stroke-width="11"/>
   <path d="M716 0L624 {h}" stroke="{cream}" stroke-width="3.4"/>

@@ -18,14 +18,17 @@ from dataclasses import dataclass
 Point = tuple[float, float]
 
 DT = 0.1            # seconds per keyframe
-FEMUR, TIBIA = 32.0, 44.0
+REACH = (74.0, 64.0, 64.0, 76.0)   # leg length per pair, front to back; outer pairs are longer
+KNEE = .44          # where the knee sits along the leg
 SPEED = 64.0        # px per second between stops
 PAUSE = 1.3         # seconds spent on each stop
 STEP_FRAMES = 2     # keyframes a foot spends in the air
-STRAIN = 17.0       # px a foot may lag before its leg steps
+STRAIN = 12.0       # px a foot may lag before its leg steps
 
 # (hip forward, hip side, rest forward, rest side); mirrored for the left legs.
-_LEGS = [(10, 5, 58, 25), (5, 8, 26, 50), (-1, 8, -20, 52), (-6, 5, -60, 30)]
+_LEGS = [(12, 4, 60, 22), (5, 7, 22, 50), (-3, 7, -22, 50), (-10, 4, -62, 24)]
+
+_BEND = (-1, -1, 1, 1)   # front legs bow forward, rear legs bow back
 
 
 def _lerp(a: Point, b: Point, k: float) -> Point:
@@ -145,17 +148,18 @@ class Walk:
     duration: float
 
 
-def _knee(hip: Point, foot: Point, body: Point, heading: float, side: int) -> tuple[Point, Point]:
-    """Two-bone IK. Returns (knee, foot); the foot is pulled in if out of reach."""
+def _knee(hip: Point, foot: Point, reach: float, bend_side: int) -> tuple[Point, Point]:
+    """Returns (knee, foot); the foot is pulled in if out of reach.
+
+    A spider's knees rise towards the viewer, so from above they stay near the
+    hip-foot line and only bow out a little, more when the foot is close.
+    """
     d = max(math.dist(hip, foot), 1e-6)
-    reach = min(max(d, abs(FEMUR - TIBIA) + 1), FEMUR + TIBIA - .5)
-    base = math.atan2(foot[1] - hip[1], foot[0] - hip[0])
-    foot = hip[0] + reach * math.cos(base), hip[1] + reach * math.sin(base)
-    bend = math.acos((FEMUR ** 2 + reach ** 2 - TIBIA ** 2) / (2 * FEMUR * reach))
-    options = [(hip[0] + FEMUR * math.cos(base + s * bend), hip[1] + FEMUR * math.sin(base + s * bend))
-               for s in (-1, 1)]
-    ox, oy = -math.sin(heading) * side, math.cos(heading) * side
-    return max(options, key=lambda k: (k[0] - body[0]) * ox + (k[1] - body[1]) * oy), foot
+    foot = _lerp(hip, foot, min(1, reach / d))
+    d = min(d, reach)
+    bow = bend_side * (3 + 7 * (1 - d / reach))
+    k = _lerp(hip, foot, KNEE)
+    return (k[0] - (foot[1] - hip[1]) / d * bow, k[1] + (foot[0] - hip[0]) / d * bow), foot
 
 
 def _path(stops: list[Point]) -> tuple[list[tuple[Point, float]], list[tuple[float, float]]]:
@@ -194,7 +198,7 @@ def simulate(web: OrbWeb, stops: list[Point]) -> Walk:
         headings = []
         for _, want in path:
             diff = (want - h + math.pi) % math.tau - math.pi
-            h += max(-.13, min(.13, diff * .3))
+            h += max(-.09, min(.09, diff * .3))
             headings.append(h)
 
     legs = [(hf, hs * s, rf, rs * s, s, (i + (s > 0)) % 2)
@@ -210,7 +214,7 @@ def simulate(web: OrbWeb, stops: list[Point]) -> Walk:
             strain = [math.dist(feet[i], rest(f, l)) for i, l in enumerate(legs)]
             stretch = [math.dist(feet[i], _place(body, head, l[0], l[1])) for i, l in enumerate(legs)]
             for g in (turn, 1 - turn):
-                due = [i for i, l in enumerate(legs) if l[5] == g and (strain[i] > STRAIN or stretch[i] > FEMUR + TIBIA - 8)]
+                due = [i for i, l in enumerate(legs) if l[5] == g and (strain[i] > STRAIN or stretch[i] > REACH[i // 2] - 6)]
                 if due:
                     for i in due:
                         ahead = rest(f + STEP_FRAMES + 2, legs[i])
@@ -233,7 +237,7 @@ def simulate(web: OrbWeb, stops: list[Point]) -> Walk:
             solved = []
             for i, l in enumerate(legs):
                 hip = _place(body, head, l[0], l[1])
-                knee, foot = _knee(hip, feet[i], body, head, l[4])
+                knee, foot = _knee(hip, feet[i], REACH[i // 2], l[4] * _BEND[i // 2])
                 if math.dist(foot, feet[i]) > 1:
                     planted[i] = False
                 solved.append((hip, knee, foot))
