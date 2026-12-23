@@ -363,8 +363,8 @@ window.draw = (t) => {
   camera.setViewOffset(W, H, -W * .235, 0, W, H);      // he sits right of centre, the name left
   ctx.clearRect(0, 0, W, H); sky();
   renderer.render(city, camera); ctx.drawImage(renderer.domElement, 0, 0);
-  ctx.font = `${H * .52}px Display`; ctx.textBaseline = "alphabetic"; ctx.fillStyle = LOOK.word;
-  ctx.fillText("Inbesat", W * .045, H * .70);
+  ctx.font = `${H * .354}px Display`; ctx.textBaseline = "alphabetic"; ctx.fillStyle = LOOK.word;
+  ctx.fillText("Inbesat", W * .045, H - W * .045);   // low left, same gap both ways
   renderer.render(heroScene, camera); ctx.drawImage(renderer.domElement, 0, 0);
 };
 /** Transparent still of one pose for the SVGs. */
