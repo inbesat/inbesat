@@ -28,7 +28,9 @@ Design decisions (one line each):
 - Motion: the web-slinger swings through the banner, one walking spider works
   the hero web, Spidey hangs upside down in his strip and swings over the
   footer skyline. In Activity the year is a tilted web of glass beads that he
-  shoots silk at. prefers-reduced-motion swaps in still versions.
+  shoots silk at. Project cards are liquid glass over
+  webbed suit colour, each with its own spider.
+  prefers-reduced-motion swaps in still versions.
 """
 
 from __future__ import annotations
@@ -388,88 +390,140 @@ def header(t: Theme, title: str, note: str) -> str:
 """)
 
 
-# ---------------------------------------------------------------- featured cards
+# ---------------------------------------------------------------- project cards
+
+# red, blue, deep red, ink, cream of the comic strip
+SUIT = {"dark": ("#c9182b", "#1c3b8f", "#840a19", "#08090f", "#f6f0e2"),
+        "light": ("#d0212f", "#2649a7", "#9a0f1f", "#11111a", "#fbf6ea")}
+
+# Cards are liquid glass: a clear pane over suit colour and webbing. What lies
+# behind is drawn again, magnified, inside the thick edge, so the web bends there
+# the way it would through a lens. No filters, so it stays cheap to animate.
+CARD_MOTION = """
+.glint { stroke-dasharray: .035 .965; animation: glint 7s linear infinite; animation-delay: var(--d, 0s); }
+@keyframes glint { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.drop { animation: drop 5.5s cubic-bezier(.45,0,.55,1) infinite alternate; animation-delay: var(--d, 0s); }
+@keyframes drop { from { transform: translateY(-16px); } to { transform: translateY(8px); } }
+.sweep { animation: sweep 9s ease-in-out infinite; animation-delay: var(--d, 0s); }
+@keyframes sweep { 0%, 35% { transform: translateX(-60%); } 75%, 100% { transform: translateX(130%); } }
+"""
+# tinted glass: (body, depth) per suit colour
+TINT = {"red": ("#c0172b", "#33101f"), "blue": ("#2450b8", "#101b42")}
+CREAM, INK = "#f6f0e2", "#08090f"
+
+
+def rounded(x: float, y: float, w: float, h: float, r: float) -> str:
+    return (f"M{x + r} {y}H{x + w - r}A{r} {r} 0 0 1 {x + w} {y + r}V{y + h - r}A{r} {r} 0 0 1 {x + w - r} {y + h}"
+            f"H{x + r}A{r} {r} 0 0 1 {x} {y + h - r}V{y + r}A{r} {r} 0 0 1 {x + r} {y}Z")
+
+
+def glass_defs() -> str:
+    white = lambda *stops: "".join(f'<stop offset="{o}" stop-color="#fff" stop-opacity="{a}"/>' for o, a in stops)
+    return (f'<linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">{white((0, .95), (.28, .25), (.6, .1), (.82, .3), (1, .85))}</linearGradient>'
+            f'<linearGradient id="bevel" x1="0" y1="0" x2="0" y2="1">{white((0, .1), (.3, .02), (.75, .01), (1, .07))}</linearGradient>'
+            f'<radialGradient id="light">{white((0, .34), (.5, .1), (1, 0))}</radialGradient>'
+            f'<linearGradient id="beam">{white((0, 0), (.42, .02), (.5, .2), (.56, .05), (1, 0))}</linearGradient>'
+            f'<linearGradient id="cap" x1="0" y1="0" x2="0" y2="1">{white((0, .3), (.45, .1), (1, .16))}</linearGradient>')
+
+
+def pane(w: int, h: int, rx: int, near: str, far: str, webs: str, over: str, edge: int, delay: float) -> str:
+    """A slab of liquid glass over suit colour. `over` hangs in front of the glass."""
+    (a, a2), (b, b2) = TINT[near], TINT[far]
+    glow = lambda name, c: (f'<radialGradient id="{name}"><stop offset="0" stop-color="{c}" stop-opacity=".95"/>'
+                            f'<stop offset="1" stop-color="{c}" stop-opacity="0"/></radialGradient>')
+    inner = rounded(edge, edge, w - 2 * edge, h - 2 * edge, max(rx - edge * .6, 8))
+    lip = "".join(f'<rect x="{k}" y="{k}" width="{w - 2 * k}" height="{h - 2 * k}" rx="{max(rx - k, 6)}" fill="none" stroke="url(#rim)" '
+                  f'stroke-opacity="{.34 * (1 - k / edge) ** 1.6:.3f}" stroke-width="2.4"/>' for k in range(2, edge, 2))
+    return f"""<defs>{glass_defs()}{glow("ga", a)}{glow("gb", b)}
+  <linearGradient id="deep" x1="0" y1="0" x2="1" y2=".6"><stop offset="0" stop-color="{a2}"/><stop offset=".5" stop-color="#14121f"/><stop offset="1" stop-color="{b2}"/></linearGradient>
+  <clipPath id="panel"><rect width="{w}" height="{h}" rx="{rx}"/></clipPath>
+  <clipPath id="edge"><path clip-rule="evenodd" d="{rounded(0, 0, w, h, rx)}{inner}"/></clipPath>
+  <g id="behind"><rect width="{w}" height="{h}" fill="url(#deep)"/>
+    <ellipse class="drift" style="--d:-{delay:.1f}s" cx="{w * .16:.0f}" cy="{h * .3:.0f}" rx="{w * .42:.0f}" ry="{h * .9:.0f}" fill="url(#ga)"/>
+    <ellipse class="drift" style="--d:-{delay + 7:.1f}s" cx="{w * .93:.0f}" cy="{h * .75:.0f}" rx="{w * .38:.0f}" ry="{h * .95:.0f}" fill="url(#gb)"/>
+    {webs}</g>
+</defs>
+<g clip-path="url(#panel)">
+  <use href="#behind"/>
+  <ellipse cx="{w * .2:.0f}" cy="0" rx="{w * .45:.0f}" ry="{h * .42:.0f}" fill="url(#light)"/>
+  <g clip-path="url(#edge)"><use href="#behind" transform="translate({w / 2} {h / 2}) scale(1.13 1.34) translate({-w / 2} {-h / 2})"/><rect width="{w}" height="{h}" fill="url(#bevel)"/></g>
+  {lip}
+  <g transform="skewX(-18)"><rect class="sweep" style="--d:-{delay:.1f}s" x="0" y="0" width="{w}" height="{h}" fill="url(#beam)"/></g>
+  {over}
+</g>
+<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="{rx - 1}" fill="none" stroke="url(#rim)" stroke-width="2"/>"""
+
+
+def capsule(x: float, y: float, w: float, h: float, r: float = 0, shade: float = .3) -> str:
+    """A smaller drop of the same glass, for labels."""
+    r = r or h / 2
+    return (f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h}" rx="{r}" fill="{INK}" fill-opacity="{shade}"/>'
+            f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h}" rx="{r}" fill="url(#cap)" fill-opacity=".62"/>'
+            f'<rect x="{x + .8:.1f}" y="{y + .8:.1f}" width="{w - 1.6:.1f}" height="{h - 1.6:.1f}" rx="{r - .8}" fill="none" stroke="url(#rim)" stroke-width="1.5"/>')
+
+
+def webbing(d: str, width: float, delay: float) -> str:
+    return (f'<path d="{d}" fill="none" stroke="{INK}" stroke-opacity=".78" stroke-width="{width}" stroke-linecap="round" pathLength="1" class="spin"/>'
+            f'<path d="{d}" fill="none" stroke="{CREAM}" stroke-width="{width * .7:.1f}" stroke-linecap="round" pathLength="1" class="glint" style="--d:-{delay:.1f}s"/>')
+
+
+def dangling(x: float, y: float, size: float, mark: str, delay: float) -> str:
+    """A spider on its own silk, swaying from the top edge."""
+    return (f'<g class="sway" style="--d:-{delay:.1f}s;transform-origin:{x}px 0px"><g class="drop" style="--d:-{delay * 1.7:.1f}s">'
+            f'<path d="M{x} -40V{y - 18 * size:.1f}" stroke="{CREAM}" stroke-width="2"/>'
+            f'{spider(CREAM, "", x, y, size)}'
+            f'<path transform="translate({x} {y + 12 * size:.1f}) scale({size})" d="M-5 -8H5L1.4 0L5 8H-5L-1.4 0Z" fill="{mark}"/></g></g>')
+
 
 def featured(t: Theme, idx: int, p: dict) -> str:
+    """A flagship project on a wide pane; the second one swaps the suit colours."""
     w, h = 1200, 340
-    desc = wrap(p["desc"], 56)
-    desc_svg = "".join(
-        f'<text x="48" y="{196 + i * 34}" class="sans" font-size="23">{escape(line)}</text>'
-        for i, line in enumerate(desc)
-    )
-    rows = []
-    top = 84
-    for i, (k, v) in enumerate(p["spec"]):
-        y = top + i * 46
-        rows.append(
-            f'<g class="reveal" style="--d:{0.25 + i * 0.1:.2f}s"><text x="784" y="{y}" class="mono" font-size="18">{escape(k)}</text>'
-            f'<text x="1150" y="{y}" class="sans-b" font-size="21" text-anchor="end">{escape(v)}</text>'
-            f'<line x1="784" y1="{y + 17}" x2="1150" y2="{y + 17}" stroke="{t.border}" stroke-width="1.2" /></g>'
-        )
-    # Glass accent (the two flagship cards and the Activity panel, nowhere else).
-    # Purpose: the two flagship projects are the page focal point; a pane of
-    # frosted glass over a blurred accent light lifts them above the flat cards.
-    dark = t.name == "dark"
-    fill_op = 0.06 if dark else 0.55
-    blob_op = 0.34 if dark else 0.22
-    hi, lo = ("#ffffff", "#ffffff") if dark else ("#cfcbc2", t.border)
-    hi_op, lo_op = (0.42, 0.04) if dark else (1, 1)
-    ox = 0 if idx == 1 else 220
-    glass = f"""
-<defs>
-  <filter id="blur{idx}" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="46"/></filter>
-  <linearGradient id="rim{idx}" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="{hi}" stop-opacity="{hi_op}"/><stop offset="1" stop-color="{lo}" stop-opacity="{lo_op}"/>
-  </linearGradient>
-  <linearGradient id="spec{idx}" x1="0" x2="1">
-    <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="0.5" stop-color="#fff" stop-opacity="{0.55 if dark else 0.95}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
-  </linearGradient>
-  <clipPath id="clip{idx}"><rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="18"/></clipPath>
-</defs>
-<g clip-path="url(#clip{idx})">
-  <circle class="drift" style="--d:-{idx * 4}s" cx="{560 + ox}" cy="330" r="140" fill="{t.accent}" fill-opacity="{blob_op}" filter="url(#blur{idx})"/>
-  <circle class="drift" style="--d:-{idx * 7}s" cx="{1160 - ox}" cy="20" r="120" fill="{t.blue}" fill-opacity="{blob_op}" filter="url(#blur{idx})"/>
-  <path d="{sp.corner_web(w, 0, 560, 88, 182, 8, 8, idx + 4)}" fill="none" stroke="{t.silk}" stroke-opacity="{0.6 if dark else 0.55}" stroke-width="1.3" pathLength="1" class="spin"/>
-</g>
-<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="18" fill="#fff" fill-opacity="{fill_op}" />
-<rect x="1.5" y="1.5" width="{w - 3}" height="{h - 3}" rx="17.5" fill="none" stroke="url(#rim{idx})" stroke-width="1.6" />
-<line x1="70" y1="2.2" x2="{w - 70}" y2="2.2" stroke="url(#spec{idx})" stroke-width="1.4" />"""
+    near, far = ("red", "blue") if idx == 1 else ("blue", "red")
+    ink = f'style="fill:{CREAM}"'
+    desc_svg = "".join(f'<text x="50" y="{212 + i * 34}" class="sans" {ink} font-size="23">{escape(line)}</text>'
+                       for i, line in enumerate(wrap(p["desc"], 54)))
+    rows = "".join(
+        f'<g class="reveal" style="--d:{.25 + i * .1:.2f}s"><text x="786" y="{88 + i * 48}" class="mono" {ink} font-size="19">{escape(k)}</text>'
+        f'<text x="1132" y="{88 + i * 48}" class="sans-b" {ink} font-size="21" text-anchor="end">{escape(v)}</text>'
+        + (f'<path d="M786 {105 + i * 48}H1132" stroke="#fff" stroke-opacity=".2" stroke-width="1.2"/>' if i < len(p["spec"]) - 1 else "") + "</g>"
+        for i, (k, v) in enumerate(p["spec"]))
+    webs = webbing(sp.corner_web(w, 0, 540, 91, 179, 9, 9, idx + 4), 2.2, idx * 2)
+    label = "inbesat/" + p["repo"]
     return finish(f"""{svg_open(w, h)}
-{style(t)}
-{glass}
-<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="18" fill="none" stroke="{t.accent}" stroke-width="2" stroke-linecap="round" pathLength="1000" class="edge" style="--d:-{idx * 3}s" />
-<g class="reveal"><text x="48" y="64" class="mono" font-size="18">0{idx}  /  inbesat/{escape(p['repo'])}</text>
-<text x="44" y="146" class="serif" font-size="80" letter-spacing="-1">{escape(p['name'])}</text>
-{logo(p['logo'], t, 664, 40, 40)}
+{style(t, CARD_MOTION)}
+{pane(w, h, 34, near, far, webs, dangling(610, 96, 1.05, TINT[far][0], idx * 2.3), 20, idx * 3)}
+{capsule(752, 44, 414, 252, 28, .55)}
+<g class="reveal">{capsule(44, 38, 74 + 11.45 * len(label), 44)}{logo(p['logo'], DARK, 60, 47, 26)}
+<text x="98" y="66" class="mono" {ink} font-size="19">{escape(label)}</text>
+<text x="46" y="164" class="serif" {ink} font-size="86" letter-spacing="-1">{escape(p['name'])}</text>
 {desc_svg}</g>
-<line x1="740" y1="44" x2="740" y2="{h - 44}" stroke="{t.border}" stroke-width="1.2" />
-{''.join(rows)}
+{rows}
 </svg>
 """)
 
 
-# ---------------------------------------------------------------- compact cards
-
 def compact(t: Theme, idx: int, name: str, repo: str, logo_key: str, lang: str, desc: str) -> str:
+    """Red and blue alternate like a checkerboard, so no pane sits next to its own colour."""
     w, h = 592, 272
-    lines = wrap(desc, 46)[:3]
-    desc_svg = "".join(
-        f'<text x="36" y="{118 + i * 29}" class="sans" font-size="20">{escape(line)}</text>'
-        for i, line in enumerate(lines)
-    )
+    row, col = divmod(idx - 1, 2)
+    near, far = ("red", "blue") if (row + col) % 2 == 0 else ("blue", "red")
+    ink = f'style="fill:{CREAM}"'
+    desc_svg = "".join(f'<text x="34" y="{112 + i * 28}" class="sans" {ink} font-size="20.5">{escape(line)}</text>'
+                       for i, line in enumerate(wrap(desc, 46)[:3]))
+    link = repo.removeprefix("https://").rstrip("/") if repo.startswith("http") else "inbesat/" + repo if repo else "private repo"
+    wide = 32 + 9.65 * len(link)
+    webs = webbing(sp.corner_web(w, 0, 142 + idx % 3 * 12, 91, 179, 7, 6, idx + 20), 2.3, idx * 1.3)
     return finish(f"""{svg_open(w + 8, h + 14)}
-{style(t)}
+{style(t, CARD_MOTION)}
 <g transform="translate({0 if idx % 2 else 8} 0)">
-<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="16" fill="{t.surface}" stroke="{t.border}" stroke-width="1.5" />
-<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="16" fill="none" stroke="{t.accent}" stroke-width="2" stroke-linecap="round" pathLength="1000" class="edge" style="--d:-{idx * 1.5}s" />
-<path d="{sp.corner_web(w - 1, 1, 104 + idx % 3 * 14, 92, 178, 5, 5, idx + 20)}" fill="none" stroke="{t.silk}" stroke-width="1.3" pathLength="1" class="spin" style="--d:{0.1 * idx:.1f}s"/>
-<g class="reveal" style="--d:{0.1 * idx:.1f}s">
-<text x="34" y="74" class="serif" font-size="50" letter-spacing="-0.5">{escape(name)}</text>
+{pane(w, h, 30, near, far, webs, dangling(388, 48, .54, TINT[far][0], idx * 1.1), 14, idx * 1.4)}
+<g class="reveal" style="--d:{.1 * idx:.1f}s">
+<text x="32" y="70" class="serif" {ink} font-size="52" letter-spacing="-0.5">{escape(name)}</text>
 {desc_svg}
-<line x1="36" y1="204" x2="{w - 36}" y2="204" stroke="{t.border}" stroke-width="1.2" />
-{logo(logo_key, t, 36, 222, 24)}
-<text x="70" y="240" class="mono" font-size="16">{escape(lang)}</text>
-<text x="{w - 36}" y="240" class="mono" font-size="16" text-anchor="end">{escape(repo.removeprefix("https://").rstrip("/") if repo.startswith("http") else "inbesat/" + repo if repo else "private repo")}</text>
+{capsule(26, 210, 62 + 10.3 * len(lang), 40)}{logo(logo_key, DARK, 38, 218, 24)}
+<text x="72" y="236" class="mono" {ink} font-size="17">{escape(lang)}</text>
+{capsule(w - 26 - wide, 210, wide, 40)}
+<text x="{w - 26 - wide / 2:.1f}" y="235.5" class="mono" {ink} font-size="16" text-anchor="middle">{escape(link)}</text>
 </g>
 </g>
 </svg>
@@ -649,8 +703,7 @@ def sway(x: float, amp: float, dur: float) -> str:
 def spidey(t: Theme) -> str:
     """A red and blue comic strip: Spidey hangs upside down, a spider lowers beside him."""
     w, h = 1200, 300
-    red, blue = ("#c9182b", "#1c3b8f") if t.name == "dark" else ("#d0212f", "#2649a7")
-    deep, ink, cream = ("#840a19", "#08090f", "#f6f0e2") if t.name == "dark" else ("#9a0f1f", "#11111a", "#fbf6ea")
+    red, blue, deep, ink, cream = SUIT[t.name]
     ph = 300
     pw, hx, hy = ph * 520 / 780, 856, 10
     fx, fy = hx + SPIDEY_FOOT[0] * pw, hy + SPIDEY_FOOT[1] * ph      # where the silk ties on
@@ -858,7 +911,7 @@ def language_strand(t: Theme, x0: float, x1: float, y: float) -> str:
 
 
 def activity(t: Theme) -> str:
-    """The year as a leaning web of glass beads, on the same glass as the flagship cards."""
+    """The year as a leaning web of glass beads, on a pane of glass."""
     w, h = ACT_W, ACT_H
     dark = t.name == "dark"
     days = [day for week in ACTIVITY["weeks"] for day in week]
