@@ -1095,7 +1095,7 @@ def frozen(svg: str) -> str:
 
 
 def main(daily_only: bool = False) -> None:
-    """daily_only is what the daily Action uses to refresh the web and the skyline."""
+    """daily_only is what the scheduled Action uses to refresh the web and the skyline."""
     count = 0
     for t in (DARK, LIGHT):
         out = OUT / t.name
